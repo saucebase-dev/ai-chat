@@ -189,6 +189,25 @@ class ProvidersTest extends TestCase
         $repeater();
     }
 
+    public function test_the_form_names_keys_that_come_from_the_server_environment(): void
+    {
+        $this->actingAs($this->manager());
+        config(['ai.providers.openai.key' => 'from-env', 'ai.providers.anthropic.key' => 'from-env']);
+        $this->settings(['api_keys' => ['anthropic' => 'from-settings']]);
+
+        // Anthropic's saved key replaces its environment one, so only OpenAI is named.
+        Livewire::test(SettingsPage::class)
+            ->assertSee('From your server environment: OpenAI.')
+            ->assertDontSee('from-env');
+    }
+
+    public function test_no_environment_note_without_environment_keys(): void
+    {
+        $this->actingAs($this->manager());
+
+        Livewire::test(SettingsPage::class)->assertDontSee('From your server environment');
+    }
+
     public function test_the_seeder_offers_common_models_and_defaults_to_the_cheapest(): void
     {
         $this->seed(DatabaseSeeder::class);

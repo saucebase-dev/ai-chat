@@ -9,6 +9,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -89,6 +90,21 @@ class AiChatSettings extends SettingsPage
             ->all();
     }
 
+    /**
+     * Providers whose key comes from config/.env with none saved here, by label.
+     *
+     * @return list<string>
+     */
+    protected function environmentKeys(): array
+    {
+        $saved = array_filter(app(Settings::class)->api_keys);
+
+        return collect($this->providerOptions())
+            ->filter(fn (string $label, string $provider): bool => ! isset($saved[$provider]) && filled(config("ai.providers.{$provider}.key")))
+            ->values()
+            ->all();
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
@@ -115,6 +131,9 @@ class AiChatSettings extends SettingsPage
                 ])
                 ->defaultItems(0)
                 ->addActionLabel(__('Add a key')),
+            Text::make(fn (): string => __('From your server environment: :providers. Add a key here to replace it.', ['providers' => implode(', ', $this->environmentKeys())]))
+                ->color('neutral')
+                ->hidden(fn (): bool => $this->environmentKeys() === []),
             Textarea::make('instructions')
                 ->label(__('Instructions'))
                 ->helperText(__('Added to the assistant\'s own instructions: what your product is, the tone to take, what to stay away from.'))
