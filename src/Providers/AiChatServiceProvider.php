@@ -5,6 +5,7 @@ namespace Modules\AiChat\Providers;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Laravel\Ai\Models\Conversation;
+use Modules\AiChat\Jobs\GenerateConversationTitle;
 use Saucebase\Core\Providers\ModuleServiceProvider;
 
 class AiChatServiceProvider extends ModuleServiceProvider
@@ -16,6 +17,9 @@ class AiChatServiceProvider extends ModuleServiceProvider
      */
     protected function shareInertiaData(): void
     {
+        // The page reloads the list a few seconds after these counts, when a new title may have landed.
+        Inertia::share('chat.retitle_at', GenerateConversationTitle::RETITLE_AT);
+
         Inertia::share('chat.sessions', function (): array {
             $user = Auth::user();
 

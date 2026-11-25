@@ -79,9 +79,23 @@ const chat = new Chat({
             headers: { 'X-XSRF-TOKEN': csrfToken() },
         }),
     }),
-    // updated_at moved, so the list order may have too.
-    onFinish: () => router.reload({ only: ['chat'] }),
+    onFinish: refreshSessions,
 });
+
+/**
+ * updated_at moved, so the list order may have too. At a retitle milestone a
+ * queued job is renaming the chat, so look again once it has had time to run.
+ */
+function refreshSessions(): void {
+    router.reload({ only: ['chat'] });
+
+    const milestones = (page.props.chat as { retitle_at?: number[] } | undefined)?.retitle_at ?? [];
+    const sent = chat.messages.filter((message) => message.role === 'user').length;
+
+    if (milestones.includes(sent)) {
+        setTimeout(() => router.reload({ only: ['chat'] }), 5000);
+    }
+}
 
 const busy = computed(() => chat.status === 'submitted' || chat.status === 'streaming');
 

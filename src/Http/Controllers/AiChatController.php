@@ -12,6 +12,7 @@ use Laravel\Ai\Messages\Message;
 use Laravel\Ai\Messages\ToolResultMessage;
 use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Ai\ChatAgent;
+use Modules\AiChat\Jobs\GenerateConversationTitle;
 use Modules\AiChat\Testing\CannedReplies;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -103,6 +104,7 @@ class AiChatController
         $response = (new ChatAgent)
             ->continue($conversation->id, $request->user())
             ->stream($validated['message'])
+            ->then(fn () => $this->retitle($conversation))
             ->usingVercelDataProtocol()
             ->toResponse($request);
 
@@ -111,6 +113,18 @@ class AiChatController
         $response->headers->set('X-Conversation-Id', $conversation->id);
 
         return $this->keepFailuresInTheStream($response);
+    }
+
+    /**
+     * Queue a better title at the user-message counts where the chat may have drifted.
+     */
+    protected function retitle(Conversation $conversation): void
+    {
+        $count = $conversation->messages()->where('role', 'user')->count();
+
+        if (in_array($count, GenerateConversationTitle::RETITLE_AT, true)) {
+            GenerateConversationTitle::dispatch($conversation->id, $count);
+        }
     }
 
     /**

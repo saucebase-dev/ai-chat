@@ -15,6 +15,14 @@ class ChatStreamTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // A local .env may turn canned replies on; these tests need the agent.
+        config(['ai-chat.test_mode' => false]);
+    }
+
     public function test_guests_cannot_reach_the_chat_page(): void
     {
         $this->get(route('ai-chat.index'))->assertRedirect(route('login'));
