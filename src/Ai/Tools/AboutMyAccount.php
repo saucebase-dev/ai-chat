@@ -6,6 +6,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
+use Modules\Billing\Contracts\BillingOwner;
 use Stringable;
 
 /**
@@ -42,7 +43,7 @@ class AboutMyAccount implements Tool
         ];
 
         // Billing module.
-        if (method_exists($user, 'planName')) {
+        if ($user instanceof BillingOwner) {
             $account['plan'] = [
                 'name' => $user->planName() ?? 'none',
                 'paid' => $user->hasPaidPlan(),
@@ -51,7 +52,7 @@ class AboutMyAccount implements Tool
         }
 
         // Tenancy module.
-        if (method_exists($user, 'currentTenant') && ($tenant = $user->currentTenant()) !== null) {
+        if (method_exists($user, 'currentTenant') && method_exists($user, 'tenantRole') && ($tenant = $user->currentTenant()) !== null) {
             $account['workspace'] = [
                 'name' => $tenant->getAttribute('name'),
                 'role' => $user->tenantRole($tenant)?->value,

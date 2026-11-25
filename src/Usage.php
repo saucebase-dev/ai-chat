@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Models\ConversationMessage;
+use Modules\Billing\Contracts\BillingOwner;
 
 /**
  * Monthly chat and image allowances, from the billing module's plan limits.
@@ -30,7 +31,8 @@ class Usage
      */
     public static function limit(Model $user, string $key): ?int
     {
-        if (! method_exists($user, 'entitlements') || ! $user->entitlements()->declares($key)) {
+        // instanceof a missing class is false, so this holds without the billing module.
+        if (! $user instanceof BillingOwner || ! $user->entitlements()->declares($key)) {
             return null;
         }
 

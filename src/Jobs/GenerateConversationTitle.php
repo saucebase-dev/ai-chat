@@ -52,15 +52,16 @@ class GenerateConversationTitle implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        // Read oldest-first and take the tail, rather than ordering DESC and
+        // Read oldest-first and skip to the tail, rather than ordering DESC and
         // reversing: timestamps have second precision, so same-second messages
-        // have no tiebreaker and a DESC query returns them in insertion order,
-        // which reversing then scrambles.
-        $transcript = $conversation->messages()
-            ->whereIn('role', ['user', 'assistant'])
+        // have no tiebreaker and reversing a DESC read scrambles them.
+        $messages = $conversation->messages()->whereIn('role', ['user', 'assistant']);
+
+        $transcript = (clone $messages)
             ->oldest()
+            ->skip(max(0, $messages->count() - self::TRANSCRIPT_SIZE))
+            ->take(self::TRANSCRIPT_SIZE)
             ->get(['role', 'content'])
-            ->slice(-self::TRANSCRIPT_SIZE)
             ->map(function (ConversationMessage $message): string {
                 $role = $message->getAttribute('role');
                 $content = $message->getAttribute('content');
