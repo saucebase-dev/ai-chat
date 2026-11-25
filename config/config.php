@@ -9,4 +9,14 @@ return [
     */
     'test_mode' => (bool) env('AI_CHAT_TEST_MODE', false),
 
+    /*
+    | Where generate_image sends its prompts. Null: laravel/ai's defaults
+    | (`ai.default_for_images`, which is Gemini). Quality: low, medium or high.
+    */
+    'images' => [
+        'provider' => env('AI_CHAT_IMAGE_PROVIDER'),
+        'model' => env('AI_CHAT_IMAGE_MODEL'),
+        'quality' => env('AI_CHAT_IMAGE_QUALITY'),
+    ],
+
 ];

@@ -75,6 +75,19 @@ class ToolsTest extends TestCase
         Image::assertGenerated(fn ($prompt): bool => $prompt->prompt === 'A lighthouse at dusk');
     }
 
+    public function test_the_image_provider_model_and_quality_come_from_config(): void
+    {
+        Storage::fake('public');
+        Image::fake();
+        config(['ai-chat.images' => ['provider' => 'openai', 'model' => 'gpt-image-2', 'quality' => 'low']]);
+
+        (new GenerateImage(User::factory()->create()))->handle(new Request(['prompt' => 'A red kite']));
+
+        Image::assertGenerated(fn ($prompt): bool => $prompt->model === 'gpt-image-2'
+            && $prompt->quality === 'low'
+            && $prompt->provider->name() === 'openai');
+    }
+
     public function test_the_image_tool_needs_a_prompt(): void
     {
         Image::fake();

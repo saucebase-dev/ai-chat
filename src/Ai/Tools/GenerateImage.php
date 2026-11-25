@@ -47,9 +47,12 @@ class GenerateImage implements Tool
             return "The user has reached their plan's limit of {$limit} image(s) this month, so none was generated. Tell them, and that upgrading their plan raises it.";
         }
 
+        $config = config('ai-chat.images', []);
+
         $path = Image::of($prompt)
             ->square()
-            ->generate()
+            ->when($config['quality'] ?? null, fn ($image, string $quality) => $image->quality($quality))
+            ->generate($config['provider'] ?? null, $config['model'] ?? null)
             ->storePublicly(Usage::imageFolder($this->user), 'public');
 
         return json_encode([
