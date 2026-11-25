@@ -178,7 +178,8 @@ class AiChatController
     protected function cannedStream(Request $request, string $conversationId): SymfonyResponse
     {
         $scenario = CannedReplies::pick($request->query('scenario'));
-        $replies = new CannedReplies($conversationId);
+        // A fresh id per reply: the SDK merges frames that share a messageId into one message.
+        $replies = new CannedReplies((string) Str::uuid());
 
         $response = new StreamedResponse(function () use ($replies, $scenario): void {
             foreach ($replies->frames($scenario) as $frame) {

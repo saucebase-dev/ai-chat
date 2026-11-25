@@ -105,6 +105,21 @@ class CannedRepliesTest extends TestCase
         $this->assertStringContainsString("data: [DONE]\n\n", $body);
     }
 
+    public function test_each_canned_reply_is_a_new_message(): void
+    {
+        config(['ai-chat.test_mode' => true]);
+        $user = User::factory()->create();
+
+        $first = $this->actingAs($user)->post(route('ai-chat.stream').'?scenario=reply', ['message' => 'One']);
+        $conversationId = $first->headers->get('X-Conversation-Id');
+        $second = $this->actingAs($user)->post(route('ai-chat.stream').'?scenario=reply', ['message' => 'Two', 'conversation_id' => $conversationId]);
+
+        // The SDK treats a repeated messageId as the same message, so a second reply would overwrite the first.
+        $startOf = fn (string $body): string => json_decode(substr(explode("\n", $body)[0], 6), true)['messageId'];
+
+        $this->assertNotSame($startOf($first->streamedContent()), $startOf($second->streamedContent()));
+    }
+
     public function test_the_failure_scenario_never_leaks_the_provider_wording(): void
     {
         config(['ai-chat.test_mode' => true]);
