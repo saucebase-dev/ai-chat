@@ -2,18 +2,290 @@
 
 namespace Modules\AiChat\Http\Controllers;
 
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Inertia\Response;
+use Laravel\Ai\Messages\Message;
+use Laravel\Ai\Messages\ToolResultMessage;
+use Laravel\Ai\Models\Conversation;
+use Modules\AiChat\Ai\ChatAgent;
+use Modules\AiChat\Testing\CannedReplies;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class AiChatController
 {
     /**
-     * Display a listing of the resource.
+     * Show a blank chat. No row exists until the first message is sent.
      */
-    public function index()
+    public function index(): Response
     {
         return Inertia::render('AiChat::Index', [
-            'message' => 'Welcome to AiChat Module',
-            'module' => 'aichat',
+            'conversationId' => null,
+            'initialMessages' => [],
         ]);
+    }
+
+    /**
+     * Show an existing conversation belonging to the authenticated user.
+     */
+    public function show(Request $request, string $conversation): Response
+    {
+        $owned = $this->ownedConversation($request, $conversation);
+
+        $messages = (new ChatAgent)
+            ->continue($owned->id, $request->user())
+            ->messages();
+
+        return Inertia::render('AiChat::Index', [
+            'conversationId' => $owned->id,
+            'initialMessages' => collect($messages)
+                // Tool rows carry no prose; an empty assistant turn would reopen as an empty bubble.
+                ->reject(fn (Message $message): bool => $message instanceof ToolResultMessage || trim((string) $message->content) === '')
+                ->values()
+                ->map(fn (Message $message, int $index): array => [
+                    'id' => 'history-'.$index,
+                    'role' => $message->role->value,
+                    'parts' => [
+                        ['type' => 'text', 'text' => $message->content ?? ''],
+                    ],
+                ])
+                ->all(),
+        ]);
+    }
+
+    /**
+     * Read one conversation as JSON, for WebMCP tools.
+     */
+    public function messages(Request $request, string $conversation): JsonResponse
+    {
+        $owned = $this->ownedConversation($request, $conversation);
+
+        $messages = (new ChatAgent)
+            ->continue($owned->id, $request->user())
+            ->messages();
+
+        return response()->json([
+            'id' => $owned->id,
+            'title' => $owned->getAttribute('title'),
+            'messages' => collect($messages)
+                ->values()
+                ->map(fn (Message $message): array => [
+                    'role' => $message->role->value,
+                    'text' => $message->content ?? '',
+                ])
+                ->all(),
+        ]);
+    }
+
+    /**
+     * Stream an assistant reply, creating the conversation on first use.
+     */
+    public function stream(Request $request): SymfonyResponse
+    {
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'max:4000'],
+            'conversation_id' => ['nullable', 'string', 'max:36'],
+        ]);
+
+        $conversation = isset($validated['conversation_id'])
+            ? $this->ownedConversation($request, $validated['conversation_id'])
+            : $this->startConversation($request, $validated['message']);
+
+        if ($this->inTestMode()) {
+            return $this->cannedStream($request, $conversation->id);
+        }
+
+        $response = (new ChatAgent)
+            ->continue($conversation->id, $request->user())
+            ->stream($validated['message'])
+            ->usingVercelDataProtocol()
+            ->toResponse($request);
+
+        // A new chat moves onto its own URL, so the browser needs the id before
+        // the first byte; the protocol encoder has no hook for extra frames.
+        $response->headers->set('X-Conversation-Id', $conversation->id);
+
+        return $this->keepFailuresInTheStream($response);
+    }
+
+    /**
+     * Two conditions: the flag a developer turns on, and the environment check
+     * that stops it mattering if the flag ever reaches production.
+     */
+    protected function inTestMode(): bool
+    {
+        return config('ai-chat.test_mode') === true && ! app()->isProduction();
+    }
+
+    /**
+     * Stream a canned reply, picked at random unless `?scenario=` names one.
+     *
+     * Nothing is persisted: none of it came from the model, so none of it
+     * belongs in the history the model later reads back.
+     */
+    protected function cannedStream(Request $request, string $conversationId): SymfonyResponse
+    {
+        $scenario = CannedReplies::pick($request->query('scenario'));
+        $replies = new CannedReplies($conversationId);
+
+        $response = new StreamedResponse(function () use ($replies, $scenario): void {
+            foreach ($replies->frames($scenario) as $frame) {
+                $this->writeFrame($frame);
+
+                // Slow enough to watch the reply build.
+                usleep(40_000);
+            }
+
+            $this->writeFrame('[DONE]');
+        }, headers: [
+            'Cache-Control' => 'no-cache, no-transform',
+            'Content-Type' => 'text/event-stream',
+            'x-vercel-ai-ui-message-stream' => 'v1',
+            'X-Conversation-Id' => $conversationId,
+            'X-Chat-Test-Scenario' => $scenario,
+        ]);
+
+        return $this->keepFailuresInTheStream($response);
+    }
+
+    /**
+     * Report a mid-stream failure as a protocol frame rather than an exception.
+     *
+     * The encoder iterates the provider with no try/catch, so an expired key or
+     * a rate limit escapes after the headers are sent, and Laravel renders an
+     * HTML error page into the event stream. Caught here, the stream ends with
+     * an error part the browser can show and the terminator the protocol needs.
+     */
+    protected function keepFailuresInTheStream(SymfonyResponse $response): SymfonyResponse
+    {
+        if (! $response instanceof StreamedResponse || ($stream = $response->getCallback()) === null) {
+            return $response;
+        }
+
+        return $response->setCallback(function () use ($stream): void {
+            $stopHiding = $this->hideProviderErrors();
+
+            try {
+                $stream();
+            } catch (Throwable $e) {
+                report($e);
+
+                $this->writeFrame(['type' => 'error', 'errorText' => $this->failureMessage()]);
+                $this->writeFrame('[DONE]');
+            } finally {
+                $stopHiding();
+            }
+        });
+    }
+
+    /**
+     * Replace the text of any error frame on its way to the browser.
+     *
+     * Providers report failures as an event before raising, and the encoder
+     * writes its message verbatim: organisation ids, limits, reset times. The
+     * frame is kept so the browser knows the reply failed; only the wording is
+     * ours. The full error still reaches the log through `report()`.
+     *
+     * @return Closure(): void Stops the rewriting and releases anything held back.
+     */
+    protected function hideProviderErrors(): Closure
+    {
+        $partial = '';
+
+        // Carries the remainder so a frame split across writes is still read.
+        ob_start(function (string $chunk) use (&$partial): string {
+            $partial .= $chunk;
+            $complete = '';
+
+            while (($end = strpos($partial, "\n\n")) !== false) {
+                $complete .= $this->withoutProviderDetail(substr($partial, 0, $end + 2));
+                $partial = substr($partial, $end + 2);
+            }
+
+            return $complete;
+        }, 1);
+
+        return function () use (&$partial): void {
+            ob_end_flush();
+
+            if ($partial !== '') {
+                echo $partial;
+                flush();
+            }
+        };
+    }
+
+    /**
+     * Swap the provider's wording out of one server-sent event.
+     */
+    protected function withoutProviderDetail(string $frame): string
+    {
+        if (! str_starts_with($frame, 'data: ')) {
+            return $frame;
+        }
+
+        $payload = json_decode(substr($frame, 6, -2), true);
+
+        if (! is_array($payload) || ($payload['type'] ?? null) !== 'error') {
+            return $frame;
+        }
+
+        $payload['errorText'] = $this->failureMessage();
+
+        return 'data: '.json_encode($payload, JSON_THROW_ON_ERROR)."\n\n";
+    }
+
+    protected function failureMessage(): string
+    {
+        return __('The assistant could not be reached. Please try again.');
+    }
+
+    /**
+     * Write one server-sent event, flushing as the streamed response does.
+     *
+     * @param  array<string, mixed>|string  $frame
+     */
+    protected function writeFrame(array|string $frame): void
+    {
+        echo 'data: '.(is_string($frame) ? $frame : json_encode($frame, JSON_THROW_ON_ERROR))."\n\n";
+
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+
+        flush();
+    }
+
+    /**
+     * Create the conversation up front so its id is known before streaming.
+     */
+    protected function startConversation(Request $request, string $message): Conversation
+    {
+        return Conversation::create([
+            'id' => (string) Str::uuid(),
+            'participant_type' => Conversation::participantType($request->user()),
+            'participant_id' => Conversation::participantKey($request->user()),
+            'title' => Str::limit(trim($message), 50, preserveWords: true) ?: __('New chat'),
+        ]);
+    }
+
+    /**
+     * Resolve a conversation the authenticated user owns.
+     *
+     * laravel/ai's continue() performs no ownership check, so every path that
+     * accepts an id from the client must come through here first.
+     */
+    protected function ownedConversation(Request $request, string $id): Conversation
+    {
+        return Conversation::query()
+            ->where('id', $id)
+            ->where('participant_type', Conversation::participantType($request->user()))
+            ->where('participant_id', Conversation::participantKey($request->user()))
+            ->firstOrFail();
     }
 }
