@@ -1,5 +1,10 @@
 {
     "name": "@saucebase/ai-chat",
     "private": true,
-    "type": "module"
+    "type": "module",
+    "dependencies": {
+        "@ai-sdk/vue": "^4.0.181",
+        "ai": "^7.0.181",
+        "vue-stream-markdown": "^1.1.0"
+    }
 }

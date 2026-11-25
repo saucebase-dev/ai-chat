@@ -1,51 +1,196 @@
 <script setup lang="ts">
-import Button from '@/components/ui/button/Button.vue';
-import Card from '@/components/ui/card/Card.vue';
-import CardDescription from '@/components/ui/card/CardDescription.vue';
-import CardFooter from '@/components/ui/card/CardFooter.vue';
-import CardHeader from '@/components/ui/card/CardHeader.vue';
-import CardTitle from '@/components/ui/card/CardTitle.vue';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/saucebase';
+import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
-import IconRocket from '~icons/heroicons/rocket-launch';
+import { Chat } from '@ai-sdk/vue';
+import { router, usePage } from '@inertiajs/vue3';
+import { DefaultChatTransport, type UIMessage } from 'ai';
+import { computed, nextTick, ref, watch } from 'vue';
+import IconSend from '~icons/heroicons/paper-airplane';
+import IconSparkles from '~icons/heroicons/sparkles';
+import IconStop from '~icons/heroicons/stop';
+import ChatMessage from '../components/ChatMessage.vue';
+import ChatSessions, { type ChatSession } from '../components/ChatSessions.vue';
+import { csrfToken } from '../lib/http';
 
-const title = 'AiChat';
+const props = defineProps<{
+    conversationId: string | null;
+    initialMessages: UIMessage[];
+}>();
+
+const page = usePage();
+const sessions = computed(() => (page.props.chat as { sessions: ChatSession[] } | undefined)?.sessions ?? []);
+
+const conversationId = ref(props.conversationId);
+const input = ref('');
+const sessionExpired = ref(false);
+const scroller = ref<HTMLElement>();
+
+/**
+ * fetch follows the login redirect of an expired session and would hand the
+ * SDK a 200 login page; a real stream is never redirected.
+ */
+async function guardedFetch(request: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const response = await fetch(request, init);
+
+    if (response.redirected || response.status === 401 || response.status === 419) {
+        sessionExpired.value = true;
+
+        throw new Error('Session expired.');
+    }
+
+    // A new chat is created on its first message: move onto its own URL. `only`
+    // refreshes the session list and keeps initialMessages out of the
+    // response, so the reset watcher below leaves the streaming chat alone.
+    const id = response.headers.get('X-Conversation-Id');
+
+    if (id && id !== conversationId.value) {
+        conversationId.value = id;
+        router.visit(route('ai-chat.show', id), {
+            replace: true,
+            preserveState: true,
+            preserveScroll: true,
+            only: ['chat'],
+        });
+    }
+
+    return response;
+}
+
+// `?scenario=` pins a canned reply; it does nothing unless the server is in test mode.
+const scenario = new URLSearchParams(window.location.search).get('scenario');
+
+const chat = new Chat({
+    messages: props.initialMessages,
+    transport: new DefaultChatTransport({
+        api: route('ai-chat.stream') + (scenario ? `?scenario=${encodeURIComponent(scenario)}` : ''),
+        fetch: guardedFetch,
+        // The server checks the conversation belongs to the user before continuing it.
+        prepareSendMessagesRequest: ({ messages }) => ({
+            body: {
+                message: messages
+                    .at(-1)
+                    ?.parts.filter((part) => part.type === 'text')
+                    .map((part) => part.text)
+                    .join('\n'),
+                conversation_id: conversationId.value,
+            },
+            headers: { 'X-XSRF-TOKEN': csrfToken() },
+        }),
+    }),
+    // updated_at moved, so the list order may have too.
+    onFinish: () => router.reload({ only: ['chat'] }),
+});
+
+const busy = computed(() => chat.status === 'submitted' || chat.status === 'streaming');
+
+// Another conversation (or a new chat) was opened: a full visit brings new initialMessages.
+watch(
+    () => props.initialMessages,
+    (messages) => {
+        conversationId.value = props.conversationId;
+        chat.messages = messages;
+    },
+);
+
+watch(
+    () => chat.messages.at(-1)?.parts.length,
+    () => nextTick(() => scroller.value?.scrollTo({ top: scroller.value.scrollHeight })),
+);
+
+function send(): void {
+    const text = input.value.trim();
+
+    if (!text || busy.value) {
+        return;
+    }
+
+    input.value = '';
+    chat.sendMessage({ text });
+}
+
+function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        send();
+    }
+}
 </script>
 
 <template>
-    <AppLayout :title="$t(title)" :breadcrumbs="[{ title: $t(title) }]">
-        <div class="flex flex-1 flex-col gap-6 p-6">
-            <!-- Header Section -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 class="text-3xl font-bold tracking-tight">
-                        {{ $t(title) }}
-                    </h1>
-                    <p class="text-muted-foreground mt-1">
-                        {{ $t('Your AiChat module is ready. Start building something great!') }}
-                    </p>
+    <AppLayout :title="$t('Chat')">
+        <div class="flex h-[calc(100svh-3.5rem)]">
+            <aside class="hidden w-64 shrink-0 border-r md:block">
+                <ChatSessions :sessions="sessions" :active-id="conversationId" />
+            </aside>
+
+            <section class="flex min-w-0 flex-1 flex-col">
+                <div ref="scroller" class="flex-1 overflow-y-auto">
+                    <div class="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6">
+                        <EmptyState
+                            v-if="chat.messages.length === 0"
+                            :title="$t('What can I help with?')"
+                            :description="$t('Ask a question, search the web or create an image.')"
+                            class="mt-16"
+                        >
+                            <template #icon><IconSparkles /></template>
+                        </EmptyState>
+
+                        <ChatMessage
+                            v-for="(message, index) in chat.messages"
+                            :key="message.id"
+                            :message="message"
+                            :streaming="busy && index === chat.messages.length - 1"
+                        />
+
+                        <p v-if="chat.status === 'submitted'" class="text-muted-foreground animate-pulse text-sm">
+                            {{ $t('Thinking…') }}
+                        </p>
+
+                        <div
+                            v-if="chat.status === 'error'"
+                            class="border-destructive/40 text-destructive flex items-center justify-between gap-4 rounded-md border px-4 py-3 text-sm"
+                            data-testid="chat-error"
+                            role="alert"
+                        >
+                            <span v-if="sessionExpired">{{ $t('Your session has expired. Reload the page to sign in again.') }}</span>
+                            <span v-else>{{ $t('The assistant could not be reached. Please try again.') }}</span>
+                            <Button v-if="!sessionExpired" variant="outline" size="sm" @click="chat.regenerate()">
+                                {{ $t('Try again') }}
+                            </Button>
+                        </div>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Call to Action Section -->
-            <Card class="bg-primary text-primary-foreground border-primary relative overflow-hidden">
-                <!-- Background Rocket Icon -->
-                <IconRocket class="pointer-events-none absolute -right-8 -bottom-12 size-72 text-white opacity-10" />
-
-                <CardHeader class="relative z-10">
-                    <CardTitle class="text-xl">{{ $t('Get Started') }}</CardTitle>
-                    <CardDescription class="text-primary-foreground/80">
-                        {{ $t('Ready to build something amazing?') }}
-                    </CardDescription>
-                </CardHeader>
-                <CardFooter class="relative z-10 flex gap-2">
-                    <a href="https://saucebase-dev.github.io/docs/" target="_blank" rel="noopener">
-                        <Button variant="secondary">
-                            <IconRocket class="size-4" />
-                            {{ $t('View Documentation') }}
+                <form class="mx-auto w-full max-w-3xl px-4 pb-4" @submit.prevent="send">
+                    <div class="bg-background flex items-end gap-2 rounded-2xl border p-2 shadow-xs">
+                        <Textarea
+                            v-model="input"
+                            :placeholder="$t('Message the assistant')"
+                            :aria-label="$t('Message')"
+                            rows="1"
+                            class="max-h-48 min-h-10 resize-none border-0 shadow-none focus-visible:ring-0"
+                            data-testid="chat-input"
+                            @keydown="onKeydown"
+                        />
+                        <Button
+                            v-if="busy"
+                            type="button"
+                            size="icon"
+                            variant="secondary"
+                            :aria-label="$t('Stop')"
+                            data-testid="chat-stop"
+                            @click="chat.stop()"
+                        >
+                            <IconStop />
                         </Button>
-                    </a>
-                </CardFooter>
-            </Card>
+                        <Button v-else type="submit" size="icon" :aria-label="$t('Send')" :disabled="!input.trim()" data-testid="chat-send">
+                            <IconSend />
+                        </Button>
+                    </div>
+                </form>
+            </section>
         </div>
     </AppLayout>
 </template>
