@@ -3,6 +3,7 @@
 namespace Modules\AiChat\Tests\Feature;
 
 use App\Models\User;
+use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -118,20 +119,74 @@ class ProvidersTest extends TestCase
             ->assertSessionHasErrors('model');
     }
 
-    public function test_a_saved_key_is_never_sent_back_and_a_blank_field_keeps_it(): void
+    public function test_saved_keys_load_as_rows_without_the_key(): void
     {
         $this->actingAs($this->manager());
         $this->settings(['api_keys' => ['openai' => 'sk-keep-me']]);
 
+        $repeater = Repeater::fake();
+
         Livewire::test(SettingsPage::class)
             ->assertDontSee('sk-keep-me')
-            ->fillForm(['api_keys' => ['openai' => '', 'anthropic' => 'sk-ant-new']])
+            ->assertSchemaStateSet(['api_keys' => [['provider' => 'openai', 'key' => null]]]);
+
+        $repeater();
+    }
+
+    public function test_a_blank_key_keeps_the_saved_one_and_a_new_row_adds_one(): void
+    {
+        $this->actingAs($this->manager());
+        $this->settings(['api_keys' => ['openai' => 'sk-keep-me']]);
+        $repeater = Repeater::fake();
+
+        Livewire::test(SettingsPage::class)
+            ->fillForm(['api_keys' => [['provider' => 'openai', 'key' => ''], ['provider' => 'anthropic', 'key' => 'sk-ant-new']]])
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $keys = app(AiChatSettings::class)->refresh()->api_keys;
-        $this->assertSame('sk-keep-me', $keys['openai']);
-        $this->assertSame('sk-ant-new', $keys['anthropic']);
+        $repeater();
+        $this->assertSame(['openai' => 'sk-keep-me', 'anthropic' => 'sk-ant-new'], app(AiChatSettings::class)->refresh()->api_keys);
+    }
+
+    public function test_removing_a_row_deletes_its_key(): void
+    {
+        $this->actingAs($this->manager());
+        $this->settings(['api_keys' => ['openai' => 'sk-one', 'anthropic' => 'sk-two']]);
+        $repeater = Repeater::fake();
+
+        Livewire::test(SettingsPage::class)
+            ->fillForm(['api_keys' => [['provider' => 'anthropic', 'key' => '']]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $repeater();
+        $this->assertSame(['anthropic' => 'sk-two'], app(AiChatSettings::class)->refresh()->api_keys);
+    }
+
+    public function test_a_provider_gets_one_key(): void
+    {
+        $this->actingAs($this->manager());
+        $repeater = Repeater::fake();
+
+        Livewire::test(SettingsPage::class)
+            ->fillForm(['api_keys' => [['provider' => 'openai', 'key' => 'a'], ['provider' => 'openai', 'key' => 'b']]])
+            ->call('save')
+            ->assertHasFormErrors(['api_keys.1.provider']);
+
+        $repeater();
+    }
+
+    public function test_a_model_row_names_a_provider_laravel_ai_knows(): void
+    {
+        $this->actingAs($this->manager());
+        $repeater = Repeater::fake();
+
+        Livewire::test(SettingsPage::class)
+            ->fillForm(['models' => [['label' => 'Typo', 'provider' => 'opnai', 'model' => 'x']]])
+            ->call('save')
+            ->assertHasFormErrors(['models.0.provider' => 'in']);
+
+        $repeater();
     }
 
     public function test_the_seeder_offers_common_models_and_defaults_to_the_cheapest(): void
