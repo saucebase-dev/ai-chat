@@ -14,6 +14,7 @@ use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Ai\ChatAgent;
 use Modules\AiChat\Jobs\GenerateConversationTitle;
 use Modules\AiChat\Testing\CannedReplies;
+use Modules\AiChat\Usage;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -92,6 +93,14 @@ class AiChatController
             'message' => ['required', 'string', 'max:4000'],
             'conversation_id' => ['nullable', 'string', 'max:36'],
         ]);
+
+        // Before the conversation is created, so a refused first message leaves no empty chat.
+        if (Usage::reached($request->user(), Usage::MESSAGES)) {
+            return response()->json([
+                'message' => __('You have used all :limit messages in your plan this month.', ['limit' => Usage::limit($request->user(), Usage::MESSAGES)]),
+                'limit' => Usage::limit($request->user(), Usage::MESSAGES),
+            ], 429);
+        }
 
         $conversation = isset($validated['conversation_id'])
             ? $this->ownedConversation($request, $validated['conversation_id'])

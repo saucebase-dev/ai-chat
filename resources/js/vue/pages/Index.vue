@@ -25,6 +25,7 @@ const sessions = computed(() => (page.props.chat as { sessions: ChatSession[] } 
 const conversationId = ref(props.conversationId);
 const input = ref('');
 const sessionExpired = ref(false);
+const limitMessage = ref<string | null>(null);
 const scroller = ref<HTMLElement>();
 
 /**
@@ -38,6 +39,13 @@ async function guardedFetch(request: RequestInfo | URL, init?: RequestInit): Pro
         sessionExpired.value = true;
 
         throw new Error('Session expired.');
+    }
+
+    // The monthly allowance is used up: say so instead of "could not be reached".
+    if (response.status === 429) {
+        limitMessage.value = ((await response.json()) as { message: string }).message;
+
+        throw new Error(limitMessage.value);
     }
 
     // A new chat is created on its first message: move onto its own URL. `only`
@@ -121,6 +129,7 @@ function send(): void {
     }
 
     input.value = '';
+    limitMessage.value = null;
     chat.sendMessage({ text });
 }
 
@@ -168,9 +177,10 @@ function onKeydown(event: KeyboardEvent): void {
                             data-testid="chat-error"
                             role="alert"
                         >
-                            <span v-if="sessionExpired">{{ $t('Your session has expired. Reload the page to sign in again.') }}</span>
+                            <span v-if="limitMessage" data-testid="chat-limit">{{ limitMessage }}</span>
+                            <span v-else-if="sessionExpired">{{ $t('Your session has expired. Reload the page to sign in again.') }}</span>
                             <span v-else>{{ $t('The assistant could not be reached. Please try again.') }}</span>
-                            <Button v-if="!sessionExpired" variant="outline" size="sm" @click="chat.regenerate()">
+                            <Button v-if="!sessionExpired && !limitMessage" variant="outline" size="sm" @click="chat.regenerate()">
                                 {{ $t('Try again') }}
                             </Button>
                         </div>

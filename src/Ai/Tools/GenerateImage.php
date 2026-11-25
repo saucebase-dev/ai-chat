@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Image;
 use Laravel\Ai\Tools\Request;
+use Modules\AiChat\Usage;
 use Stringable;
 
 /**
@@ -40,10 +41,16 @@ class GenerateImage implements Tool
             return 'No image was described, so none was generated. Ask the user what to draw.';
         }
 
+        if (Usage::reached($this->user, Usage::IMAGES)) {
+            $limit = Usage::limit($this->user, Usage::IMAGES);
+
+            return "The user has reached their plan's limit of {$limit} image(s) this month, so none was generated. Tell them, and that upgrading their plan raises it.";
+        }
+
         $path = Image::of($prompt)
             ->square()
             ->generate()
-            ->storePublicly('ai-chat/images/'.$this->user->getKey(), 'public');
+            ->storePublicly(Usage::imageFolder($this->user), 'public');
 
         return json_encode([
             'url' => Storage::disk('public')->url($path),
