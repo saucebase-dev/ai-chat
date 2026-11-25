@@ -95,6 +95,8 @@ class CannedRepliesTest extends TestCase
         $response->assertOk();
         $response->assertHeader('x-vercel-ai-ui-message-stream', 'v1');
 
+        $response->assertHeader('X-Accel-Buffering', 'no');
+
         $scenario = $response->headers->get('X-Chat-Test-Scenario');
         $this->assertArrayHasKey($scenario, CannedReplies::SCENARIOS);
 

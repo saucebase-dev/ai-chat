@@ -66,6 +66,8 @@ class ChatStreamTest extends TestCase
         $response->assertOk();
         $response->assertHeader('content-type', 'text/event-stream; charset=utf-8');
         $response->assertHeader('x-vercel-ai-ui-message-stream', 'v1');
+        // nginx (Herd, Forge) buffers responses by default: the reply would arrive in one piece.
+        $response->assertHeader('X-Accel-Buffering', 'no');
 
         $stream = $response->streamedContent();
 

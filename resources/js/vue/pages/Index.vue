@@ -39,6 +39,9 @@ const scroller = ref<HTMLElement>();
  * fetch follows the login redirect of an expired session and would hand the
  * SDK a 200 login page; a real stream is never redirected.
  */
+/** A new chat's move onto its URL is in flight; a reload now would cancel it. */
+let adopting = false;
+
 async function guardedFetch(request: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const response = await fetch(request, init);
 
@@ -62,11 +65,13 @@ async function guardedFetch(request: RequestInfo | URL, init?: RequestInit): Pro
 
     if (id && id !== conversationId.value) {
         conversationId.value = id;
+        adopting = true;
         router.visit(route('ai-chat.show', id), {
             replace: true,
             preserveState: true,
             preserveScroll: true,
             only: ['chat'],
+            onFinish: () => (adopting = false),
         });
     }
 
@@ -103,7 +108,10 @@ const chat = new Chat({
  * queued job is renaming the chat, so look again once it has had time to run.
  */
 function refreshSessions(): void {
-    router.reload({ only: ['chat'] });
+    // The move onto /chat/{id} reloads the list itself.
+    if (!adopting) {
+        router.reload({ only: ['chat'] });
+    }
 
     const milestones = (page.props.chat as { retitle_at?: number[] } | undefined)?.retitle_at ?? [];
     const sent = chat.messages.filter((message) => message.role === 'user').length;

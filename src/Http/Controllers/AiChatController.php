@@ -192,6 +192,8 @@ class AiChatController
         }, headers: [
             'Cache-Control' => 'no-cache, no-transform',
             'Content-Type' => 'text/event-stream',
+            // As laravel/ai's own stream: nginx would otherwise deliver it in one piece.
+            'X-Accel-Buffering' => 'no',
             'x-vercel-ai-ui-message-stream' => 'v1',
             'X-Conversation-Id' => $conversationId,
             'X-Chat-Test-Scenario' => $scenario,
