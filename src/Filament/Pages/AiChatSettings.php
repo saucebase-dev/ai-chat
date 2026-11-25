@@ -14,7 +14,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Modules\AiChat\Database\Seeders\DatabaseSeeder;
+use Modules\AiChat\Ai\Providers;
 use Modules\AiChat\Settings\AiChatSettings as Settings;
 use Saucebase\Core\Filament\Pages\SettingsPage;
 
@@ -116,18 +116,6 @@ class AiChatSettings extends SettingsPage
         return $data;
     }
 
-    /**
-     * The providers laravel/ai is configured for, by config key.
-     *
-     * @return array<string, string>
-     */
-    protected function providerOptions(): array
-    {
-        return collect(array_keys(config('ai.providers', [])))
-            ->mapWithKeys(fn (string $name): array => [$name => DatabaseSeeder::PROVIDERS[$name] ?? str($name)->headline()->toString()])
-            ->all();
-    }
-
     protected function keyPlaceholder(?string $provider): string
     {
         return match (true) {
@@ -147,7 +135,7 @@ class AiChatSettings extends SettingsPage
                     Grid::make(2)->schema([
                         Select::make('provider')
                             ->label(__('Provider'))
-                            ->options(fn (): array => $this->providerOptions())
+                            ->options(fn (): array => Providers::text())
                             ->required()
                             ->distinct()
                             ->live(),
@@ -174,7 +162,7 @@ class AiChatSettings extends SettingsPage
                         ->reorderable()
                         ->addActionLabel(__('Add a model')),
                 ])
-                ->itemLabel(fn (array $state): ?string => $this->providerOptions()[$state['provider'] ?? ''] ?? null)
+                ->itemLabel(fn (array $state): ?string => filled($state['provider'] ?? null) ? Providers::label($state['provider']) : null)
                 ->collapsible()
                 ->defaultItems(0)
                 ->addActionLabel(__('Add a provider'))
@@ -185,7 +173,7 @@ class AiChatSettings extends SettingsPage
                 // Grouped by provider, as the picker above.
                 ->options(fn (Get $get): array => collect($get('providers') ?? [])
                     ->filter(fn ($group) => filled($group['provider'] ?? null))
-                    ->mapWithKeys(fn ($group) => [$this->providerOptions()[$group['provider']] ?? $group['provider'] => collect($group['models'] ?? [])
+                    ->mapWithKeys(fn ($group) => [Providers::label($group['provider']) => collect($group['models'] ?? [])
                         ->filter(fn ($row) => filled($row['model'] ?? null))
                         ->mapWithKeys(fn ($row) => [$row['model'] => $row['label'] ?: $row['model']])
                         ->all()])
@@ -198,7 +186,7 @@ class AiChatSettings extends SettingsPage
             Section::make(__('Images'))
                 ->description(__('Where generate_image sends its prompts. Blank: the AI_CHAT_IMAGE_* settings in .env, then laravel/ai\'s default.'))
                 ->schema([
-                    Select::make('image_provider')->label(__('Provider'))->options(fn (): array => $this->providerOptions()),
+                    Select::make('image_provider')->label(__('Provider'))->options(fn (): array => Providers::images()),
                     TextInput::make('image_model')->label(__('Model'))->placeholder('gpt-image-2'),
                     Select::make('image_quality')->label(__('Quality'))->options(['low' => __('Low'), 'medium' => __('Medium'), 'high' => __('High')]),
                 ])

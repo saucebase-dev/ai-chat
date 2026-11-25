@@ -4,6 +4,7 @@ namespace Modules\AiChat\Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Laravel\Ai\AiManager;
+use Modules\AiChat\Ai\Providers;
 use Modules\AiChat\Settings\AiChatSettings;
 use Spatie\Permission\Models\Permission;
 use Throwable;
@@ -14,7 +15,7 @@ class DatabaseSeeder extends Seeder
      * Providers offered on a fresh install, in picker order. Their models come
      * from laravel/ai, so names follow the package rather than this file.
      */
-    public const array PROVIDERS = ['openai' => 'OpenAI', 'anthropic' => 'Anthropic', 'gemini' => 'Gemini'];
+    public const array PROVIDERS = ['openai', 'anthropic', 'gemini'];
 
     /**
      * The chat admin's permission, granted to nobody: the app's roles seeder
@@ -45,7 +46,9 @@ class DatabaseSeeder extends Seeder
     {
         $rows = [];
 
-        foreach (self::PROVIDERS as $provider => $label) {
+        foreach (self::PROVIDERS as $provider) {
+            $label = Providers::label($provider);
+
             try {
                 $text = app(AiManager::class)->textProvider($provider);
                 $models = [$text->cheapestTextModel(), $text->defaultTextModel(), $text->smartestTextModel()];
