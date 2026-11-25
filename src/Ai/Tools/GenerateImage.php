@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Image;
 use Laravel\Ai\Tools\Request;
+use Modules\AiChat\Settings\AiChatSettings;
 use Modules\AiChat\Usage;
 use Stringable;
 
@@ -47,7 +48,12 @@ class GenerateImage implements Tool
             return "The user has reached their plan's limit of {$limit} image(s) this month, so none was generated. Tell them, and that upgrading their plan raises it.";
         }
 
-        $config = config('ai-chat.images', []);
+        $settings = app(AiChatSettings::class);
+        $config = [
+            'provider' => $settings->image_provider ?? config('ai-chat.images.provider'),
+            'model' => $settings->image_model ?? config('ai-chat.images.model'),
+            'quality' => $settings->image_quality ?? config('ai-chat.images.quality'),
+        ];
 
         $path = Image::of($prompt)
             ->square()

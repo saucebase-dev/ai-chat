@@ -27,6 +27,8 @@ class AdminTest extends TestCase
         $this->withoutVite();
 
         config(['ai-chat.test_mode' => false]);
+        // Only models whose provider has a key are offered; these rows use the default provider.
+        config(['ai.providers.'.config('ai.default').'.key' => 'test-key']);
         $this->seed(DatabaseSeeder::class);
     }
 
@@ -50,13 +52,12 @@ class AdminTest extends TestCase
         return $user;
     }
 
-    public function test_a_fresh_install_offers_no_model_choice(): void
+    public function test_a_fresh_install_has_no_instructions_and_no_saved_keys(): void
     {
         $settings = app(AiChatSettings::class);
 
-        $this->assertSame([], $settings->models);
-        $this->assertNull($settings->default_model);
         $this->assertSame('', $settings->instructions);
+        $this->assertSame([], $settings->api_keys);
     }
 
     public function test_the_admins_instructions_reach_the_agent(): void

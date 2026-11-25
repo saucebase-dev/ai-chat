@@ -19,9 +19,48 @@ class AiChatSettings extends Settings
     /** The `model` of the row picked when the user hasn't chosen one. */
     public ?string $default_model;
 
+    /**
+     * API keys by provider (`openai`, `anthropic`…), encrypted at rest. A key
+     * here wins over the provider's key in config/.env. No var tag: see above.
+     */
+    public array $api_keys;
+
+    /** Where generate_image goes. Null: `ai-chat.images` config, then laravel/ai's default. */
+    public ?string $image_provider;
+
+    public ?string $image_model;
+
+    /** low, medium or high. */
+    public ?string $image_quality;
+
     public static function group(): string
     {
         return 'ai_chat';
+    }
+
+    public static function encrypted(): array
+    {
+        return ['api_keys'];
+    }
+
+    /**
+     * Whether a provider can be called: a key here, or one in its config.
+     */
+    public function hasKey(?string $provider): bool
+    {
+        $provider ??= config('ai.default');
+
+        return filled($this->api_keys[$provider] ?? null) || filled(config("ai.providers.{$provider}.key"));
+    }
+
+    /**
+     * The offered models whose provider has a key: what users may pick.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function available(): array
+    {
+        return collect($this->models)->filter(fn (array $row): bool => $this->hasKey($row['provider'] ?? null))->values()->all();
     }
 
     /**
@@ -31,6 +70,6 @@ class AiChatSettings extends Settings
      */
     public function offered(?string $model): ?array
     {
-        return collect($this->models)->firstWhere('model', $model);
+        return collect($this->available())->firstWhere('model', $model);
     }
 }

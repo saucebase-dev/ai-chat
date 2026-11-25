@@ -4,12 +4,20 @@ namespace Modules\AiChat\Providers;
 
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
+use Laravel\Ai\AiManager;
 use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Jobs\GenerateConversationTitle;
 use Saucebase\Core\Providers\ModuleServiceProvider;
 
 class AiChatServiceProvider extends ModuleServiceProvider
 {
+    public function boot(): void
+    {
+        parent::boot();
+
+        $this->app->afterResolving(AiManager::class, fn () => ApplyProviderKeys::apply());
+    }
+
     /**
      * The session list sits in the app sidebar on every signed-in page, so it
      * is shared rather than passed per page. The conversations table's

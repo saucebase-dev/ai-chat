@@ -100,7 +100,7 @@ class AiChatController
         $settings = app(AiChatSettings::class);
 
         return [
-            'models' => collect($settings->models)->map(fn (array $row): array => ['label' => $row['label'], 'model' => $row['model']])->values()->all(),
+            'models' => collect($settings->available())->map(fn (array $row): array => ['label' => $row['label'], 'model' => $row['model']])->values()->all(),
             'defaultModel' => $settings->default_model,
         ];
     }
@@ -138,7 +138,7 @@ class AiChatController
             'message' => ['required', 'string', 'max:4000'],
             'conversation_id' => ['nullable', 'string', 'max:36'],
             // Only what the admin offers: the browser must not pick an arbitrary (expensive) model.
-            'model' => ['nullable', 'string', Rule::in(collect(app(AiChatSettings::class)->models)->pluck('model'))],
+            'model' => ['nullable', 'string', Rule::in(collect(app(AiChatSettings::class)->available())->pluck('model'))],
         ]);
 
         // Before the conversation is created, so a refused first message leaves no empty chat.
