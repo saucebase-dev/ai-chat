@@ -10,9 +10,10 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Ai\Messages\Message;
-use Laravel\Ai\Messages\ToolResultMessage;
 use Laravel\Ai\Models\Conversation;
+use Laravel\Ai\Models\ConversationMessage;
 use Modules\AiChat\Ai\ChatAgent;
+use Modules\AiChat\Ai\Tools\GenerateImage;
 use Modules\AiChat\Jobs\GenerateConversationTitle;
 use Modules\AiChat\Settings\AiChatSettings;
 use Modules\AiChat\Testing\CannedReplies;
@@ -42,26 +43,51 @@ class AiChatController
     {
         $owned = $this->ownedConversation($request, $conversation);
 
-        $messages = (new ChatAgent)
-            ->continue($owned->id, $request->user())
-            ->messages();
-
         return Inertia::render('AiChat::Index', [
             'conversationId' => $owned->id,
-            'initialMessages' => collect($messages)
-                // Tool rows carry no prose; an empty assistant turn would reopen as an empty bubble.
-                ->reject(fn (Message $message): bool => $message instanceof ToolResultMessage || trim((string) $message->content) === '')
-                ->values()
-                ->map(fn (Message $message, int $index): array => [
-                    'id' => 'history-'.$index,
-                    'role' => $message->role->value,
-                    'parts' => [
-                        ['type' => 'text', 'text' => $message->content ?? ''],
-                    ],
-                ])
-                ->all(),
+            'initialMessages' => $this->transcript($owned),
             ...$this->modelProps(),
         ]);
+    }
+
+    /**
+     * The conversation as the page's UI messages: each turn's text, plus the
+     * images generate_image made, so a reopened chat still shows them.
+     * Ordered by id: laravel/ai keys messages with time-ordered UUIDv7.
+     *
+     * @return list<array{id: string, role: string, parts: list<array<string, mixed>>}>
+     */
+    protected function transcript(Conversation $conversation): array
+    {
+        return $conversation->messages()
+            ->whereIn('role', ['user', 'assistant'])
+            ->orderBy('id')
+            ->get(['id', 'role', 'content', 'tool_results'])
+            ->map(function (ConversationMessage $message): array {
+                // Cast to an array by the model; decoded here too in case a store keeps raw JSON.
+                $results = $message->getAttribute('tool_results');
+                $images = collect(is_array($results) ? $results : (json_decode((string) $results, true) ?: []))
+                    ->filter(fn (array $result): bool => ($result['name'] ?? null) === GenerateImage::NAME && empty($result['failed']))
+                    ->map(fn (array $result): array => [
+                        'type' => 'tool-'.GenerateImage::NAME,
+                        'toolCallId' => $result['id'],
+                        'state' => 'output-available',
+                        'input' => $result['arguments'] ?? [],
+                        'output' => is_string($result['result']) ? $result['result'] : json_encode($result['result']),
+                    ]);
+
+                $text = trim((string) $message->getAttribute('content'));
+
+                return [
+                    'id' => (string) $message->getKey(),
+                    'role' => (string) $message->getAttribute('role'),
+                    'parts' => [...$images->values()->all(), ...($text === '' ? [] : [['type' => 'text', 'text' => $text]])],
+                ];
+            })
+            // A failed reply leaves an assistant row with nothing to show.
+            ->reject(fn (array $message): bool => $message['parts'] === [])
+            ->values()
+            ->all();
     }
 
     /**
@@ -172,8 +198,9 @@ class AiChatController
     /**
      * Stream a canned reply, picked at random unless `?scenario=` names one.
      *
-     * Nothing is persisted: none of it came from the model, so none of it
-     * belongs in the history the model later reads back.
+     * Both turns are stored, so history works while there is no provider. A
+     * real model later reads them back as context: fine for local work, which
+     * is all test mode is for.
      */
     protected function cannedStream(Request $request, string $conversationId): SymfonyResponse
     {
@@ -181,12 +208,31 @@ class AiChatController
         // A fresh id per reply: the SDK merges frames that share a messageId into one message.
         $replies = new CannedReplies((string) Str::uuid());
 
-        $response = new StreamedResponse(function () use ($replies, $scenario): void {
+        $conversation = Conversation::query()->findOrFail($conversationId);
+        $user = $request->user();
+        $this->storeTurn($conversation, $user, 'user', (string) $request->input('message'));
+
+        $response = new StreamedResponse(function () use ($replies, $scenario, $conversation, $user): void {
+            $text = '';
+            $calls = [];
+
             foreach ($replies->frames($scenario) as $frame) {
                 $this->writeFrame($frame);
 
+                match ($frame['type']) {
+                    'text-delta' => $text .= $frame['delta'],
+                    'tool-input-available' => $calls[$frame['toolCallId']] = ['id' => $frame['toolCallId'], 'name' => $frame['toolName'], 'arguments' => $frame['input'], 'result' => null, 'result_id' => null],
+                    'tool-output-available' => $calls[$frame['toolCallId']]['result'] = $frame['output'],
+                    'tool-output-error' => $calls[$frame['toolCallId']] += ['result' => $frame['errorText'], 'failed' => true],
+                    default => null,
+                };
+
                 // Slow enough to watch the reply build.
                 usleep(40_000);
+            }
+
+            if ($scenario !== 'failure') {
+                $this->storeTurn($conversation, $user, 'assistant', $text, array_values($calls));
             }
 
             $this->writeFrame('[DONE]');
@@ -201,6 +247,31 @@ class AiChatController
         ]);
 
         return $this->keepFailuresInTheStream($response);
+    }
+
+    /**
+     * Store one canned turn in the shape laravel/ai stores a real one, so the
+     * chat reopens with its history while there is no provider.
+     *
+     * @param  list<array<string, mixed>>  $toolResults
+     */
+    protected function storeTurn(Conversation $conversation, mixed $user, string $role, string $content, array $toolResults = []): void
+    {
+        $conversation->messages()->create([
+            'id' => (string) Str::uuid7(),
+            'participant_type' => Conversation::participantType($user),
+            'participant_id' => Conversation::participantKey($user),
+            'agent' => ChatAgent::class,
+            'role' => $role,
+            'content' => $content,
+            'attachments' => '[]',
+            'tool_calls' => '[]',
+            'tool_results' => json_encode($toolResults, JSON_THROW_ON_ERROR),
+            'usage' => '[]',
+            'meta' => '[]',
+        ]);
+
+        $conversation->touch();
     }
 
     /**
