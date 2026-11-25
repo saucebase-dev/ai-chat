@@ -2,7 +2,7 @@ import preview from '@/.storybook/preview';
 import { expect } from 'storybook/test';
 import ChatSteps from './ChatSteps.vue';
 
-const reasoning = { type: 'reasoning', text: '**Reading the question**: the user wants their current plan.', state: 'done' } as const;
+const reasoning = { kind: 'reasoning', text: '**Reading the question**: the user wants their current plan.' } as const;
 
 /**
  * What the assistant did before it answered: its reasoning and each tool it
@@ -17,7 +17,7 @@ export default meta;
 /** A finished reply: folded, the trigger opens it. */
 export const Done = meta.story({
     args: {
-        parts: [reasoning, { type: 'tool-about_my_account', toolCallId: 'c1', state: 'output-available', input: {}, output: '{}' }],
+        steps: [reasoning, { kind: 'tool', name: 'about_my_account', state: 'done' }],
     },
     play: async ({ canvas, userEvent }) => {
         await userEvent.click(canvas.getByRole('button', { name: 'Steps' }));
@@ -29,7 +29,7 @@ export const Done = meta.story({
 export const Streaming = meta.story({
     args: {
         streaming: true,
-        parts: [reasoning, { type: 'tool-web_search', toolCallId: 'c2', state: 'input-available', input: {} }],
+        steps: [reasoning, { kind: 'tool', name: 'web_search', state: 'running' }],
     },
     play: async ({ canvas }) => {
         await expect(canvas.getByRole('button', { name: 'Working…' })).toHaveAttribute('aria-expanded', 'true');
@@ -40,7 +40,7 @@ export const Streaming = meta.story({
 export const Failed = meta.story({
     args: {
         streaming: true,
-        parts: [{ type: 'tool-generate_image', toolCallId: 'c3', state: 'output-error', input: {}, errorText: 'Unavailable' }],
+        steps: [{ kind: 'tool', name: 'generate_image', state: 'failed' }],
     },
     play: async ({ canvas }) => {
         await expect(canvas.getByText('generate image')).toBeVisible();

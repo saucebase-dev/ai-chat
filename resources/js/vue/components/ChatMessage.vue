@@ -3,7 +3,7 @@ import type { UIMessage } from 'ai';
 import { computed } from 'vue';
 import { Markdown } from 'vue-stream-markdown';
 import 'vue-stream-markdown/index.css';
-import { imagesIn } from '../../lib/tools';
+import { imagesIn, stepsIn } from '../../lib/tools';
 import ChatSteps from './ChatSteps.vue';
 
 /** One turn of the conversation: the user's bubble, or the assistant's steps and answer. */
@@ -20,6 +20,7 @@ const text = computed(() =>
 );
 
 const images = computed(() => imagesIn(props.message.parts as Parameters<typeof imagesIn>[0]));
+const steps = computed(() => stepsIn(props.message.parts as Parameters<typeof stepsIn>[0]));
 </script>
 
 <template>
@@ -31,7 +32,7 @@ const images = computed(() => imagesIn(props.message.parts as Parameters<typeof 
         {{ text }}
     </div>
     <div v-else class="flex flex-col gap-2" data-testid="chat-message-assistant">
-        <ChatSteps :parts="message.parts" :streaming="streaming" />
+        <ChatSteps :steps="steps" :streaming="streaming" />
         <img
             v-for="image in images"
             :key="image.url"

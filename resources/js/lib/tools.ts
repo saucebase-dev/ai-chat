@@ -41,3 +41,22 @@ export function imagesIn(parts: { type: string; state?: string; output?: unknown
         }
     });
 }
+
+export type Step = { kind: 'reasoning'; text: string } | { kind: 'tool'; name: string; state: 'running' | 'done' | 'failed' };
+
+const STATES: Record<string, 'done' | 'failed'> = { 'output-available': 'done', 'output-error': 'failed' };
+
+/** What a reply did before answering, in the order it streamed: reasoning and tool calls. */
+export function stepsIn(parts: { type: string; text?: string; state?: string }[]): Step[] {
+    return parts.flatMap((part): Step[] => {
+        if (part.type === 'reasoning') {
+            return part.text?.trim() ? [{ kind: 'reasoning', text: part.text }] : [];
+        }
+
+        if (part.type.startsWith('tool-')) {
+            return [{ kind: 'tool', name: part.type.slice(5), state: STATES[part.state ?? ''] ?? 'running' }];
+        }
+
+        return [];
+    });
+}

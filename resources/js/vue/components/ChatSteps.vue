@@ -1,41 +1,20 @@
 <script setup lang="ts">
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import type { UIMessage } from 'ai';
-import { computed } from 'vue';
-import IconChevron from '~icons/heroicons/chevron-down';
-import IconCheck from '~icons/heroicons/check-circle';
-import IconError from '~icons/heroicons/exclamation-circle';
 import IconSpinner from '~icons/heroicons/arrow-path';
-import { toolLabel } from '../../lib/tools';
+import IconCheck from '~icons/heroicons/check-circle';
+import IconChevron from '~icons/heroicons/chevron-down';
+import IconError from '~icons/heroicons/exclamation-circle';
+import { toolLabel, type Step } from '../../lib/tools';
 
 /**
  * What the assistant did before answering: its reasoning and the tools it
- * called, in the order they streamed.
+ * called, in order. The parent computes the steps: the SDK edits a message's
+ * parts array in place, so a child given that array would never see it change.
  */
-const props = defineProps<{
-    parts: UIMessage['parts'];
+defineProps<{
+    steps: Step[];
     streaming?: boolean;
 }>();
-
-type Step =
-    | { kind: 'reasoning'; text: string }
-    | { kind: 'tool'; name: string; state: 'running' | 'done' | 'failed' };
-
-const STATES: Record<string, 'done' | 'failed'> = { 'output-available': 'done', 'output-error': 'failed' };
-
-const steps = computed<Step[]>(() =>
-    props.parts.flatMap((part): Step[] => {
-        if (part.type === 'reasoning') {
-            return part.text.trim() ? [{ kind: 'reasoning', text: part.text }] : [];
-        }
-
-        if (part.type.startsWith('tool-') && 'state' in part) {
-            return [{ kind: 'tool', name: part.type.slice(5), state: STATES[part.state ?? ''] ?? 'running' }];
-        }
-
-        return [];
-    }),
-);
 </script>
 
 <template>
