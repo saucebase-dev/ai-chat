@@ -4,7 +4,9 @@ namespace Modules\AiChat\Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Laravel\Ai\Ai;
 use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Ai\ChatAgent;
@@ -275,6 +277,19 @@ class ChatStreamTest extends TestCase
                 ->has('chat.sessions', 1)
                 ->where('chat.sessions.0.title', 'Mine')
             );
+    }
+
+    public function test_the_session_list_is_shared_on_every_signed_in_page(): void
+    {
+        $user = User::factory()->create();
+        $this->conversationFor($user, 'Mine');
+
+        // The history lives in the app sidebar, which every signed-in page renders.
+        Route::middleware(['web', 'auth'])->get('/some-app-page', fn () => Inertia::render('Somewhere'));
+
+        $this->actingAs($user)
+            ->get('/some-app-page')
+            ->assertInertia(fn ($page) => $page->where('chat.sessions.0.title', 'Mine'));
     }
 
     /**

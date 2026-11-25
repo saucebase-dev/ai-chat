@@ -12,7 +12,6 @@ import IconSend from '~icons/heroicons/paper-airplane';
 import IconSparkles from '~icons/heroicons/sparkles';
 import IconStop from '~icons/heroicons/stop';
 import ChatMessage from '../components/ChatMessage.vue';
-import ChatSessions, { type ChatSession } from '../components/ChatSessions.vue';
 import { chatTools } from '../../lib/chatTools';
 import { csrfToken } from '../../lib/http';
 import { registerWebMcpTools } from '../../lib/webmcp';
@@ -26,7 +25,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
-const sessions = computed(() => (page.props.chat as { sessions: ChatSession[] } | undefined)?.sessions ?? []);
+const sessions = computed(() => (page.props.chat as { sessions: { id: string; title: string }[] } | undefined)?.sessions ?? []);
 
 const conversationId = ref(props.conversationId);
 const input = ref('');
@@ -184,9 +183,6 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
     <AppLayout :title="$t('Chat')">
         <div class="flex h-[calc(100svh-3.5rem)]">
-            <aside class="hidden w-64 shrink-0 border-r md:block">
-                <ChatSessions :sessions="sessions" :active-id="conversationId" />
-            </aside>
 
             <section class="flex min-w-0 flex-1 flex-col">
                 <div ref="scroller" class="flex-1 overflow-y-auto">
