@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Ai\Messages\Message;
@@ -13,6 +14,7 @@ use Laravel\Ai\Messages\ToolResultMessage;
 use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Ai\ChatAgent;
 use Modules\AiChat\Jobs\GenerateConversationTitle;
+use Modules\AiChat\Settings\AiChatSettings;
 use Modules\AiChat\Testing\CannedReplies;
 use Modules\AiChat\Usage;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -29,6 +31,7 @@ class AiChatController
         return Inertia::render('AiChat::Index', [
             'conversationId' => null,
             'initialMessages' => [],
+            ...$this->modelProps(),
         ]);
     }
 
@@ -57,7 +60,23 @@ class AiChatController
                     ],
                 ])
                 ->all(),
+            ...$this->modelProps(),
         ]);
+    }
+
+    /**
+     * The picker's choices. Only labels and names: providers stay on the server.
+     *
+     * @return array{models: list<array{label: string, model: string}>, defaultModel: ?string}
+     */
+    protected function modelProps(): array
+    {
+        $settings = app(AiChatSettings::class);
+
+        return [
+            'models' => collect($settings->models)->map(fn (array $row): array => ['label' => $row['label'], 'model' => $row['model']])->values()->all(),
+            'defaultModel' => $settings->default_model,
+        ];
     }
 
     /**
@@ -92,6 +111,8 @@ class AiChatController
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:4000'],
             'conversation_id' => ['nullable', 'string', 'max:36'],
+            // Only what the admin offers: the browser must not pick an arbitrary (expensive) model.
+            'model' => ['nullable', 'string', Rule::in(collect(app(AiChatSettings::class)->models)->pluck('model'))],
         ]);
 
         // Before the conversation is created, so a refused first message leaves no empty chat.
@@ -110,9 +131,12 @@ class AiChatController
             return $this->cannedStream($request, $conversation->id);
         }
 
+        $settings = app(AiChatSettings::class);
+        $offered = $settings->offered($validated['model'] ?? $settings->default_model);
+
         $response = (new ChatAgent($request->user()))
             ->continue($conversation->id, $request->user())
-            ->stream($validated['message'])
+            ->stream($validated['message'], provider: $offered['provider'] ?? null, model: $offered['model'] ?? null)
             ->then(fn () => $this->retitle($conversation))
             ->usingVercelDataProtocol()
             ->toResponse($request);

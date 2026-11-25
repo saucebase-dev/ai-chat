@@ -13,6 +13,7 @@ use Laravel\Ai\Promptable;
 use Laravel\Ai\Providers\Tools\WebSearch;
 use Modules\AiChat\Ai\Tools\AboutMyAccount;
 use Modules\AiChat\Ai\Tools\GenerateImage;
+use Modules\AiChat\Settings\AiChatSettings;
 use Stringable;
 
 /**
@@ -31,11 +32,14 @@ class ChatAgent implements Agent, HasTools, RemembersConversationsContract
     public function instructions(): Stringable|string
     {
         $app = config('app.name');
+        $extra = trim(app(AiChatSettings::class)->instructions);
 
-        return <<<TEXT
+        return trim(<<<TEXT
         You are the assistant inside {$app}. Answer clearly and briefly, in the language the user writes in.
         Use Markdown for lists, tables and code. Never invent facts about the user or their account: look them up with about_my_account.
-        TEXT;
+
+        {$extra}
+        TEXT);
     }
 
     /**

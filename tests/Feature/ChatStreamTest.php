@@ -19,6 +19,9 @@ class ChatStreamTest extends TestCase
     {
         parent::setUp();
 
+        // Pages render the Vite tags; tests must not need a build.
+        $this->withoutVite();
+
         // A local .env may turn canned replies on; these tests need the agent.
         config(['ai-chat.test_mode' => false]);
     }

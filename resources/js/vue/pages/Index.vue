@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/saucebase';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -17,6 +18,9 @@ import { csrfToken } from '../lib/http';
 const props = defineProps<{
     conversationId: string | null;
     initialMessages: UIMessage[];
+    /** The models the admin offers. Fewer than two: no picker. */
+    models: { label: string; model: string }[];
+    defaultModel: string | null;
 }>();
 
 const page = usePage();
@@ -24,6 +28,7 @@ const sessions = computed(() => (page.props.chat as { sessions: ChatSession[] } 
 
 const conversationId = ref(props.conversationId);
 const input = ref('');
+const model = ref(props.defaultModel ?? props.models[0]?.model ?? null);
 const sessionExpired = ref(false);
 const limitMessage = ref<string | null>(null);
 const scroller = ref<HTMLElement>();
@@ -83,6 +88,7 @@ const chat = new Chat({
                     .map((part) => part.text)
                     .join('\n'),
                 conversation_id: conversationId.value,
+                model: model.value,
             },
             headers: { 'X-XSRF-TOKEN': csrfToken() },
         }),
@@ -198,6 +204,17 @@ function onKeydown(event: KeyboardEvent): void {
                             data-testid="chat-input"
                             @keydown="onKeydown"
                         />
+                        <!-- eslint-disable-next-line vuejs-accessibility/form-control-has-label -- Select renders no control; SelectTrigger is the labelled combobox. -->
+                        <Select v-if="models.length > 1" v-model="model">
+                            <SelectTrigger :aria-label="$t('Model')" class="w-auto border-0 shadow-none" data-testid="chat-model">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="option in models" :key="option.model" :value="option.model">
+                                    {{ option.label }}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                         <Button
                             v-if="busy"
                             type="button"
