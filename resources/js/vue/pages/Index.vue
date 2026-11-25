@@ -237,7 +237,7 @@ function onKeydown(event: KeyboardEvent): void {
                         <!-- eslint-disable-next-line vuejs-accessibility/form-control-has-label -- Select renders no control; SelectTrigger is the labelled combobox. -->
                         <Select v-if="models.length > 1" v-model="model">
                             <!-- Narrow on phones so the message box keeps the room; the label truncates. -->
-                            <SelectTrigger :aria-label="$t('Model')" class="w-auto max-w-32 shrink-0 border-0 shadow-none sm:max-w-none" data-testid="chat-model">
+                            <SelectTrigger :aria-label="$t('Model')" class="w-auto max-w-32 shrink-0 border-0 shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate sm:max-w-none" data-testid="chat-model">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
