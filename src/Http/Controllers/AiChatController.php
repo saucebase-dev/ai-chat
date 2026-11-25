@@ -101,7 +101,7 @@ class AiChatController
 
         return [
             'models' => collect($settings->available())->map(fn (array $row): array => ['label' => $row['label'], 'model' => $row['model']])->values()->all(),
-            'defaultModel' => $settings->default_model,
+            'defaultModel' => $settings->defaultModel(),
         ];
     }
 
@@ -158,7 +158,7 @@ class AiChatController
         }
 
         $settings = app(AiChatSettings::class);
-        $offered = $settings->offered($validated['model'] ?? $settings->default_model);
+        $offered = $settings->offered($validated['model'] ?? $settings->defaultModel());
 
         $response = (new ChatAgent($request->user()))
             ->continue($conversation->id, $request->user())

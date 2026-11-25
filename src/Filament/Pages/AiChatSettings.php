@@ -181,6 +181,7 @@ class AiChatSettings extends SettingsPage
                 ->live(),
             Select::make('default_model')
                 ->label(__('Default model'))
+                ->helperText(__('Already selected in the chat\'s model picker on every new chat, and used when no model is chosen. If its provider has no key, the first offered model is used instead.'))
                 // Grouped by provider, as the picker above.
                 ->options(fn (Get $get): array => collect($get('providers') ?? [])
                     ->filter(fn ($group) => filled($group['provider'] ?? null))

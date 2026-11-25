@@ -64,6 +64,17 @@ class AiChatSettings extends Settings
     }
 
     /**
+     * The model a chat starts on: the admin's default while its provider has a
+     * key, else the first offered model; null leaves laravel/ai's default.
+     */
+    public function defaultModel(): ?string
+    {
+        $available = collect($this->available())->pluck('model');
+
+        return $available->contains($this->default_model) ? $this->default_model : $available->first();
+    }
+
+    /**
      * The offered row for a model name, or null when it isn't offered.
      *
      * @return array{label: string, provider: ?string, model: string}|null

@@ -110,6 +110,23 @@ class ProvidersTest extends TestCase
             ]));
     }
 
+    public function test_a_default_model_without_a_key_falls_back_to_the_first_offered(): void
+    {
+        $this->settings([
+            'api_keys' => ['openai' => 'from-settings'],
+            'models' => [
+                ['label' => 'Flash', 'provider' => 'gemini', 'model' => 'gemini-flash'],
+                ['label' => 'Luna', 'provider' => 'openai', 'model' => 'gpt-5.6-luna'],
+            ],
+            'default_model' => 'gemini-flash',
+        ]);
+
+        // Preselecting a model the server refuses would fail every message.
+        $this->actingAs(User::factory()->create())
+            ->get(route('ai-chat.index'))
+            ->assertInertia(fn ($page) => $page->where('defaultModel', 'gpt-5.6-luna'));
+    }
+
     public function test_a_model_without_a_key_is_refused(): void
     {
         $this->settings(['models' => [['label' => 'Flash', 'provider' => 'gemini', 'model' => 'gemini-flash']]]);
