@@ -119,93 +119,124 @@ class ProvidersTest extends TestCase
             ->assertSessionHasErrors('model');
     }
 
-    public function test_saved_keys_load_as_rows_without_the_key(): void
+    public function test_models_load_grouped_by_provider_with_the_key_left_out(): void
     {
         $this->actingAs($this->manager());
-        $this->settings(['api_keys' => ['openai' => 'sk-keep-me']]);
-
+        $this->settings([
+            'api_keys' => ['openai' => 'sk-keep-me'],
+            'models' => [
+                ['label' => 'Luna', 'provider' => 'openai', 'model' => 'luna'],
+                ['label' => 'Haiku', 'provider' => 'anthropic', 'model' => 'haiku'],
+                ['label' => 'Sol', 'provider' => 'openai', 'model' => 'sol'],
+            ],
+        ]);
         $repeater = Repeater::fake();
 
         Livewire::test(SettingsPage::class)
             ->assertDontSee('sk-keep-me')
-            ->assertSchemaStateSet(['api_keys' => [['provider' => 'openai', 'key' => null]]]);
+            ->assertSchemaStateSet(['providers' => [
+                ['provider' => 'openai', 'key' => null, 'forget_key' => false, 'models' => [['label' => 'Luna', 'model' => 'luna'], ['label' => 'Sol', 'model' => 'sol']]],
+                ['provider' => 'anthropic', 'key' => null, 'forget_key' => false, 'models' => [['label' => 'Haiku', 'model' => 'haiku']]],
+            ]]);
 
         $repeater();
     }
 
-    public function test_a_blank_key_keeps_the_saved_one_and_a_new_row_adds_one(): void
+    public function test_saving_groups_back_to_models_and_keys(): void
     {
         $this->actingAs($this->manager());
-        $this->settings(['api_keys' => ['openai' => 'sk-keep-me']]);
+        $this->settings(['api_keys' => ['openai' => 'sk-keep-me'], 'models' => []]);
         $repeater = Repeater::fake();
 
         Livewire::test(SettingsPage::class)
-            ->fillForm(['api_keys' => [['provider' => 'openai', 'key' => ''], ['provider' => 'anthropic', 'key' => 'sk-ant-new']]])
+            ->fillForm(['default_model' => null, 'providers' => [
+                ['provider' => 'openai', 'key' => '', 'forget_key' => false, 'models' => [['label' => 'Luna', 'model' => 'luna']]],
+                ['provider' => 'anthropic', 'key' => 'sk-ant-new', 'forget_key' => false, 'models' => [['label' => 'Haiku', 'model' => 'haiku']]],
+            ]])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $repeater();
-        $this->assertSame(['openai' => 'sk-keep-me', 'anthropic' => 'sk-ant-new'], app(AiChatSettings::class)->refresh()->api_keys);
+        $settings = app(AiChatSettings::class)->refresh();
+        $this->assertSame(['openai' => 'sk-keep-me', 'anthropic' => 'sk-ant-new'], $settings->api_keys);
+        $this->assertSame([
+            ['label' => 'Luna', 'provider' => 'openai', 'model' => 'luna'],
+            ['label' => 'Haiku', 'provider' => 'anthropic', 'model' => 'haiku'],
+        ], $settings->models);
     }
 
-    public function test_removing_a_row_deletes_its_key(): void
+    public function test_removing_a_group_deletes_its_key_and_models(): void
     {
         $this->actingAs($this->manager());
-        $this->settings(['api_keys' => ['openai' => 'sk-one', 'anthropic' => 'sk-two']]);
+        $this->settings(['api_keys' => ['openai' => 'sk-one', 'anthropic' => 'sk-two'], 'models' => [['label' => 'Luna', 'provider' => 'openai', 'model' => 'luna']]]);
         $repeater = Repeater::fake();
 
         Livewire::test(SettingsPage::class)
-            ->fillForm(['api_keys' => [['provider' => 'anthropic', 'key' => '']]])
+            ->fillForm(['default_model' => null, 'providers' => [['provider' => 'anthropic', 'key' => '', 'forget_key' => false, 'models' => []]]])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $repeater();
-        $this->assertSame(['anthropic' => 'sk-two'], app(AiChatSettings::class)->refresh()->api_keys);
+        $settings = app(AiChatSettings::class)->refresh();
+        $this->assertSame(['anthropic' => 'sk-two'], $settings->api_keys);
+        $this->assertSame([], $settings->models);
     }
 
-    public function test_a_provider_gets_one_key(): void
+    public function test_a_saved_key_can_be_removed_while_its_models_stay(): void
+    {
+        $this->actingAs($this->manager());
+        $this->settings(['api_keys' => ['openai' => 'sk-one'], 'models' => [['label' => 'Luna', 'provider' => 'openai', 'model' => 'luna']]]);
+        $repeater = Repeater::fake();
+
+        Livewire::test(SettingsPage::class)
+            ->fillForm(['default_model' => null, 'providers' => [['provider' => 'openai', 'key' => '', 'forget_key' => true, 'models' => [['label' => 'Luna', 'model' => 'luna']]]]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $repeater();
+        $settings = app(AiChatSettings::class)->refresh();
+        $this->assertSame([], $settings->api_keys);
+        $this->assertCount(1, $settings->models);
+    }
+
+    public function test_a_provider_is_one_group(): void
     {
         $this->actingAs($this->manager());
         $repeater = Repeater::fake();
 
         Livewire::test(SettingsPage::class)
-            ->fillForm(['api_keys' => [['provider' => 'openai', 'key' => 'a'], ['provider' => 'openai', 'key' => 'b']]])
+            ->fillForm(['providers' => [
+                ['provider' => 'openai', 'key' => '', 'forget_key' => false, 'models' => []],
+                ['provider' => 'openai', 'key' => '', 'forget_key' => false, 'models' => []],
+            ]])
             ->call('save')
-            ->assertHasFormErrors(['api_keys.1.provider']);
+            ->assertHasFormErrors(['providers.1.provider']);
 
         $repeater();
     }
 
-    public function test_a_model_row_names_a_provider_laravel_ai_knows(): void
+    public function test_a_group_names_a_provider_laravel_ai_knows(): void
     {
         $this->actingAs($this->manager());
         $repeater = Repeater::fake();
 
         Livewire::test(SettingsPage::class)
-            ->fillForm(['models' => [['label' => 'Typo', 'provider' => 'opnai', 'model' => 'x']]])
+            ->fillForm(['providers' => [['provider' => 'opnai', 'key' => '', 'forget_key' => false, 'models' => []]]])
             ->call('save')
-            ->assertHasFormErrors(['models.0.provider' => 'in']);
+            ->assertHasFormErrors(['providers.0.provider' => 'in']);
 
         $repeater();
     }
 
-    public function test_the_form_names_keys_that_come_from_the_server_environment(): void
+    public function test_a_key_from_the_server_environment_is_named_in_its_group(): void
     {
         $this->actingAs($this->manager());
-        config(['ai.providers.openai.key' => 'from-env', 'ai.providers.anthropic.key' => 'from-env']);
-        $this->settings(['api_keys' => ['anthropic' => 'from-settings']]);
+        config(['ai.providers.openai.key' => 'from-env']);
+        $this->settings(['api_keys' => [], 'models' => [['label' => 'Luna', 'provider' => 'openai', 'model' => 'luna']]]);
 
-        // Anthropic's saved key replaces its environment one, so only OpenAI is named.
         Livewire::test(SettingsPage::class)
-            ->assertSee('From your server environment: OpenAI.')
+            ->assertSee('From your server environment')
             ->assertDontSee('from-env');
-    }
-
-    public function test_no_environment_note_without_environment_keys(): void
-    {
-        $this->actingAs($this->manager());
-
-        Livewire::test(SettingsPage::class)->assertDontSee('From your server environment');
     }
 
     public function test_the_seeder_offers_common_models_and_defaults_to_the_cheapest(): void

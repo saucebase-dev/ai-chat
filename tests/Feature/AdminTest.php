@@ -108,7 +108,7 @@ class AdminTest extends TestCase
         Livewire::test(SettingsPage::class)
             ->fillForm([
                 'instructions' => 'Be brief.',
-                'models' => [['label' => 'Smart', 'provider' => 'openai', 'model' => 'smart-1']],
+                'providers' => [['provider' => 'openai', 'key' => '', 'forget_key' => false, 'models' => [['label' => 'Smart', 'model' => 'smart-1']]]],
                 'default_model' => 'smart-1',
             ])
             ->call('save')
