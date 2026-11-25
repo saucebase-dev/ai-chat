@@ -6,7 +6,7 @@ import IconChevron from '~icons/heroicons/chevron-down';
 import IconCheck from '~icons/heroicons/check-circle';
 import IconError from '~icons/heroicons/exclamation-circle';
 import IconSpinner from '~icons/heroicons/arrow-path';
-import { toolLabel } from '../lib/tools';
+import { toolLabel } from '../../lib/tools';
 
 /**
  * What the assistant did before answering: its reasoning and the tools it

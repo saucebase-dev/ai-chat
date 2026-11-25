@@ -3,7 +3,7 @@ import type { UIMessage } from 'ai';
 import { computed } from 'vue';
 import { Markdown } from 'vue-stream-markdown';
 import 'vue-stream-markdown/index.css';
-import { imagesIn } from '../lib/tools';
+import { imagesIn } from '../../lib/tools';
 import ChatSteps from './ChatSteps.vue';
 
 /** One turn of the conversation: the user's bubble, or the assistant's steps and answer. */

@@ -7,13 +7,15 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { Chat } from '@ai-sdk/vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { DefaultChatTransport, type UIMessage } from 'ai';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import IconSend from '~icons/heroicons/paper-airplane';
 import IconSparkles from '~icons/heroicons/sparkles';
 import IconStop from '~icons/heroicons/stop';
 import ChatMessage from '../components/ChatMessage.vue';
 import ChatSessions, { type ChatSession } from '../components/ChatSessions.vue';
-import { csrfToken } from '../lib/http';
+import { chatTools } from '../../lib/chatTools';
+import { csrfToken } from '../../lib/http';
+import { registerWebMcpTools } from '../../lib/webmcp';
 
 const props = defineProps<{
     conversationId: string | null;
@@ -138,6 +140,30 @@ function send(): void {
     limitMessage.value = null;
     chat.sendMessage({ text });
 }
+
+function textOf(message: UIMessage): string {
+    return message.parts
+        .filter((part) => part.type === 'text')
+        .map((part) => part.text)
+        .join('');
+}
+
+// The visitor's browser agent can drive this chat through WebMCP while the page is open.
+let withdrawTools = () => {};
+
+onMounted(() => {
+    withdrawTools = registerWebMcpTools(
+        chatTools({
+            conversationId: () => conversationId.value,
+            sessions: () => sessions.value,
+            messages: () => chat.messages.map((message) => ({ role: message.role, text: textOf(message) })),
+            send: (text) => chat.sendMessage({ text }),
+            open: (id) => router.visit(route('ai-chat.show', id)),
+        }),
+    );
+});
+
+onBeforeUnmount(() => withdrawTools());
 
 function onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
