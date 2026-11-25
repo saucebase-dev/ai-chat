@@ -3,6 +3,7 @@ import type { UIMessage } from 'ai';
 import { computed } from 'vue';
 import { Markdown } from 'vue-stream-markdown';
 import 'vue-stream-markdown/index.css';
+import { imagesIn } from '../lib/tools';
 import ChatSteps from './ChatSteps.vue';
 
 /** One turn of the conversation: the user's bubble, or the assistant's steps and answer. */
@@ -17,6 +18,8 @@ const text = computed(() =>
         .map((part) => part.text)
         .join(''),
 );
+
+const images = computed(() => imagesIn(props.message.parts as Parameters<typeof imagesIn>[0]));
 </script>
 
 <template>
@@ -29,6 +32,15 @@ const text = computed(() =>
     </div>
     <div v-else class="flex flex-col gap-2" data-testid="chat-message-assistant">
         <ChatSteps :parts="message.parts" :streaming="streaming" />
+        <img
+            v-for="image in images"
+            :key="image.url"
+            :src="image.url"
+            :alt="image.prompt"
+            class="max-w-sm rounded-lg border"
+            loading="lazy"
+            data-testid="chat-image"
+        />
         <!-- Animation off: per-word transitions cost seconds of layout on long replies. -->
         <Markdown
             v-if="text"

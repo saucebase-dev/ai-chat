@@ -3,6 +3,8 @@
 namespace Modules\AiChat\Testing;
 
 use Generator;
+use Modules\AiChat\Ai\Tools\AboutMyAccount;
+use Modules\AiChat\Ai\Tools\GenerateImage;
 
 /**
  * Replies the assistant never gave, for working on the chat without a provider.
@@ -19,6 +21,8 @@ class CannedReplies
     public const array SCENARIOS = [
         'reply' => 'a short answer after some reasoning',
         'markdown' => 'a list, a table and a code block',
+        'account' => 'the account tool, then an answer from it',
+        'image' => 'a generated image',
         'tool_error' => 'a tool that failed',
         'failure' => 'no reply at all',
     ];
@@ -46,6 +50,8 @@ class CannedReplies
 
         yield from match ($scenario) {
             'markdown' => $this->markdown(),
+            'account' => $this->account(),
+            'image' => $this->image(),
             'tool_error' => $this->toolError(),
             'failure' => $this->failure(),
             default => $this->reply(),
@@ -83,9 +89,35 @@ class CannedReplies
         MD);
     }
 
+    protected function account(): Generator
+    {
+        yield from $this->thinking('**Checking the account** — the question is about their plan.');
+
+        yield from $this->tool(AboutMyAccount::NAME, [], json_encode([
+            'name' => 'Chef',
+            'email' => 'chef@example.com',
+            'member_since' => '2026-01-15',
+            'plan' => ['name' => 'Pro', 'paid' => true, 'limits' => ['ai_chat_messages' => 2000]],
+        ], JSON_THROW_ON_ERROR));
+
+        yield from $this->prose('You are on the **Pro** plan, with 2,000 chat messages a month.');
+    }
+
+    protected function image(): Generator
+    {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#1e293b"/><circle cx="256" cy="200" r="90" fill="#f59e0b"/><rect y="330" width="512" height="182" fill="#0f766e"/></svg>';
+
+        yield from $this->tool(GenerateImage::NAME, ['prompt' => 'A sunset over a calm sea'], json_encode([
+            'url' => 'data:image/svg+xml;base64,'.base64_encode($svg),
+            'prompt' => 'A sunset over a calm sea',
+        ], JSON_THROW_ON_ERROR));
+
+        yield from $this->prose('Here is a sunset over a calm sea.');
+    }
+
     protected function toolError(): Generator
     {
-        yield ['type' => 'tool-input-available', 'toolCallId' => 'call-error', 'toolName' => 'example_tool', 'input' => []];
+        yield ['type' => 'tool-input-available', 'toolCallId' => 'call-error', 'toolName' => GenerateImage::NAME, 'input' => []];
         yield ['type' => 'tool-output-error', 'toolCallId' => 'call-error', 'errorText' => 'The tool could not be reached.'];
 
         yield from $this->prose('That tool is not answering just now. Try again in a minute.');

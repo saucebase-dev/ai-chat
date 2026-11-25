@@ -42,3 +42,30 @@ export const Assistant = meta.story({
         await expect(canvas.getByRole('button', { name: 'Steps' })).toBeVisible();
     },
 });
+
+const sunset =
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#1e293b"/><circle cx="256" cy="200" r="90" fill="#f59e0b"/></svg>');
+
+/** A reply that generated an image: it shows inline, the prompt as its alt text. */
+export const WithImage = meta.story({
+    args: {
+        message: {
+            id: 'a2',
+            role: 'assistant',
+            parts: [
+                {
+                    type: 'tool-generate_image',
+                    toolCallId: 'c1',
+                    state: 'output-available',
+                    input: { prompt: 'A sunset over a calm sea' },
+                    output: JSON.stringify({ url: sunset, prompt: 'A sunset over a calm sea' }),
+                },
+                { type: 'text', state: 'done', text: 'Here is a sunset over a calm sea.' },
+            ],
+        },
+    },
+    play: async ({ canvas }) => {
+        await expect(canvas.getByRole('img', { name: 'A sunset over a calm sea' })).toBeVisible();
+    },
+});

@@ -101,7 +101,7 @@ class AiChatController
             return $this->cannedStream($request, $conversation->id);
         }
 
-        $response = (new ChatAgent)
+        $response = (new ChatAgent($request->user()))
             ->continue($conversation->id, $request->user())
             ->stream($validated['message'])
             ->then(fn () => $this->retitle($conversation))
