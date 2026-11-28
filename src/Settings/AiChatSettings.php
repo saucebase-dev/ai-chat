@@ -2,6 +2,7 @@
 
 namespace Modules\AiChat\Settings;
 
+use Modules\AiChat\Ai\Demo\Demos;
 use Spatie\LaravelSettings\Settings;
 
 class AiChatSettings extends Settings
@@ -54,12 +55,17 @@ class AiChatSettings extends Settings
     }
 
     /**
-     * The offered models whose provider has a key: what users may pick.
+     * The offered models whose provider has a key: what users may pick. In
+     * test mode, the demos instead: nothing reaches a paid provider.
      *
      * @return list<array<string, mixed>>
      */
     public function available(): array
     {
+        if (Demos::enabled()) {
+            return Demos::models();
+        }
+
         return collect($this->models)->filter(fn (array $row): bool => $this->hasKey($row['provider'] ?? null))->values()->all();
     }
 

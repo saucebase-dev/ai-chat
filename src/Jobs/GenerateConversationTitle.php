@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Models\ConversationMessage;
 use Modules\AiChat\Ai\ConversationTitleAgent;
+use Modules\AiChat\Ai\Demo\Demos;
 use Throwable;
 
 class GenerateConversationTitle implements ShouldBeUnique, ShouldQueue
@@ -48,7 +49,8 @@ class GenerateConversationTitle implements ShouldBeUnique, ShouldQueue
     {
         $conversation = Conversation::query()->find($this->conversationId);
 
-        if ($conversation === null || $this->userMessageCount($conversation) < self::USER_MESSAGE_THRESHOLD) {
+        // A title the user chose is theirs to keep.
+        if ($conversation === null || $conversation->getAttribute('renamed_at') !== null || $this->userMessageCount($conversation) < self::USER_MESSAGE_THRESHOLD) {
             return;
         }
 
@@ -71,7 +73,7 @@ class GenerateConversationTitle implements ShouldBeUnique, ShouldQueue
             })
             ->implode("\n\n");
 
-        $response = $agent->prompt($transcript);
+        $response = $agent->prompt($transcript, provider: Demos::enabled() ? Demos::provider() : null);
         $title = Str::of($response->text)
             ->squish()
             ->trim('"\'')

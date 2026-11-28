@@ -1,0 +1,24 @@
+{
+    "description": "No reply at all: the provider gives out.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Hello?"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Preparing to answer** — and then the provider gives out."
+                }
+            ]
+        }
+    ],
+    "error": "Rate limit reached for model in organization org-EXAMPLE0000 on requests per day (RPD): Limit 50, Used 50."
+}

@@ -20,7 +20,7 @@ class ConversationTitleTest extends TestCase
     {
         parent::setUp();
 
-        // A local .env may turn canned replies on; these tests need the agent.
+        // A local .env may turn test mode on; these tests need the agent.
         config(['ai-chat.test_mode' => false]);
     }
 

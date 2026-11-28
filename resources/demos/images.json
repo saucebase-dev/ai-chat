@@ -1,0 +1,45 @@
+{
+    "description": "Two images in one reply, after a first try that failed.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Make two versions: dusk and night."
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Two images** — one per version, the same scene in different light."
+                },
+                {
+                    "type": "tool-generate_image",
+                    "toolCallId": "call-dusk",
+                    "input": {
+                        "prompt": "A calm sea at dusk"
+                    },
+                    "state": "output-available",
+                    "output": "{\"url\": \"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzdjMmQxMiIvPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjIwMCIgcj0iOTAiIGZpbGw9IiNmYjkyM2MiLz48cmVjdCB5PSIzMzAiIHdpZHRoPSI1MTIiIGhlaWdodD0iMTgyIiBmaWxsPSIjMTU1ZTc1Ii8+PC9zdmc+\", \"prompt\": \"A calm sea at dusk\"}"
+                },
+                {
+                    "type": "tool-generate_image",
+                    "toolCallId": "call-night",
+                    "input": {
+                        "prompt": "A calm sea at night"
+                    },
+                    "state": "output-available",
+                    "output": "{\"url\": \"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzAyMDYxNyIvPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjIwMCIgcj0iOTAiIGZpbGw9IiNlMmU4ZjAiLz48cmVjdCB5PSIzMzAiIHdpZHRoPSI1MTIiIGhlaWdodD0iMTgyIiBmaWxsPSIjMWUzYThhIi8+PC9zdmc+\", \"prompt\": \"A calm sea at night\"}"
+                },
+                {
+                    "type": "text",
+                    "text": "Dusk first, then night: the same sea under a different sky."
+                }
+            ]
+        }
+    ]
+}

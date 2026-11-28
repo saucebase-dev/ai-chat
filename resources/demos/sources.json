@@ -1,0 +1,45 @@
+{
+    "description": "A web search answer, with the links it used.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "What's new in Laravel 13?"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Searching the web** — release notes first, then the upgrade guide."
+                },
+                {
+                    "type": "source-url",
+                    "sourceId": "https://laravel.com/docs/13.x/releases",
+                    "url": "https://laravel.com/docs/13.x/releases",
+                    "title": "Release Notes - Laravel 13.x"
+                },
+                {
+                    "type": "source-url",
+                    "sourceId": "https://laravel.com/docs/13.x/upgrade",
+                    "url": "https://laravel.com/docs/13.x/upgrade",
+                    "title": "Upgrade Guide - Laravel 13.x"
+                },
+                {
+                    "type": "source-url",
+                    "sourceId": "https://laravel-news.com/laravel-13",
+                    "url": "https://laravel-news.com/laravel-13",
+                    "title": "Laravel 13 is now released - Laravel News"
+                },
+                {
+                    "type": "text",
+                    "text": "Laravel 13 needs **PHP 8.3** or newer and brings first-party AI support through `laravel/ai`. The upgrade guide lists the few breaking changes; most apps move up in under an hour."
+                }
+            ]
+        }
+    ]
+}

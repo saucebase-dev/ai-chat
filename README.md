@@ -15,4 +15,4 @@ php artisan saucebase:module-install ai-chat
 npm install && npm run build
 ```
 
-Set a provider key in `.env` (see `config/ai.php` from laravel/ai). Without one, `AI_CHAT_TEST_MODE=true` answers with canned replies so the chat can be built and tried for free.
+Set a provider key in `.env` (see `config/ai.php` from laravel/ai). Without one, `AI_CHAT_TEST_MODE=true` answers through a demo provider (the replies in `resources/demos/`, offered as models in the picker) so the chat can be built and tried for free.

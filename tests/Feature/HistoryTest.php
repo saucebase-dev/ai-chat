@@ -25,7 +25,7 @@ class HistoryTest extends TestCase
         config(['ai-chat.test_mode' => true]);
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->post(route('ai-chat.stream').'?scenario=markdown', ['message' => 'Show me Markdown']);
+        $response = $this->actingAs($user)->post(route('ai-chat.stream'), ['message' => 'Show me Markdown', 'model' => 'markdown']);
         $response->streamedContent();
         $id = $response->headers->get('X-Conversation-Id');
 
@@ -37,16 +37,16 @@ class HistoryTest extends TestCase
         );
     }
 
-    public function test_a_failed_test_mode_reply_stores_only_the_question(): void
+    public function test_a_failed_reply_stores_nothing_as_a_real_one(): void
     {
         config(['ai-chat.test_mode' => true]);
         $user = User::factory()->create();
 
-        $response = $this->actingAs($user)->post(route('ai-chat.stream').'?scenario=failure', ['message' => 'Hello?']);
+        $response = $this->actingAs($user)->post(route('ai-chat.stream'), ['message' => 'Hello?', 'model' => 'failure']);
         $response->streamedContent();
 
         $this->actingAs($user)->get(route('ai-chat.show', $response->headers->get('X-Conversation-Id')))
-            ->assertInertia(fn ($page) => $page->has('initialMessages', 1));
+            ->assertInertia(fn ($page) => $page->has('initialMessages', 0));
     }
 
     public function test_a_reopened_chat_shows_its_generated_images(): void

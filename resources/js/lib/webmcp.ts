@@ -3,6 +3,8 @@
  * the page, inside the user's session, so there are no tokens and no second
  * auth surface. https://github.com/webmachinelearning/webmcp
  */
+import { shallowRef } from 'vue';
+
 export interface WebMcpTool {
     name: string;
     description: string;
@@ -24,6 +26,12 @@ interface ModelContext {
     ): Promise<void>;
 }
 
+/** What the open page offers, listed by the WebMCP panel even where the browser can't call it yet. */
+export const offeredTools = shallowRef<WebMcpTool[]>([]);
+
+/** Whether this browser can hand the tools to an agent. */
+export const webMcpSupported = typeof document !== 'undefined' && 'modelContext' in document;
+
 /** The protocol wants `{ content: [...] }`; tools return plain values. */
 function toContent(result: unknown): unknown {
     if (result && typeof result === 'object' && 'content' in result) {
@@ -44,8 +52,11 @@ export function registerWebMcpTools(
 ): () => void {
     const context = target?.modelContext;
 
+    offeredTools.value = [...offeredTools.value, ...tools];
+    const withdraw = () => (offeredTools.value = offeredTools.value.filter((offered) => !tools.includes(offered)));
+
     if (!context) {
-        return () => {};
+        return withdraw;
     }
 
     const controller = new AbortController();
@@ -70,5 +81,8 @@ export function registerWebMcpTools(
             });
     }
 
-    return () => controller.abort();
+    return () => {
+        controller.abort();
+        withdraw();
+    };
 }

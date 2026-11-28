@@ -4,6 +4,7 @@ namespace Modules\AiChat\Http\Controllers;
 
 use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,6 @@ use Modules\AiChat\Ai\ChatAgent;
 use Modules\AiChat\Ai\Tools\GenerateImage;
 use Modules\AiChat\Jobs\GenerateConversationTitle;
 use Modules\AiChat\Settings\AiChatSettings;
-use Modules\AiChat\Testing\CannedReplies;
 use Modules\AiChat\Usage;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -137,6 +137,8 @@ class AiChatController
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:4000'],
             'conversation_id' => ['nullable', 'string', 'max:36'],
+            // Ask again: the new answer replaces the last turn instead of adding one.
+            'regenerate' => ['boolean'],
             // Only what the admin offers: the browser must not pick an arbitrary (expensive) model.
             'model' => ['nullable', 'string', Rule::in(collect(app(AiChatSettings::class)->available())->pluck('model'))],
         ]);
@@ -153,17 +155,18 @@ class AiChatController
             ? $this->ownedConversation($request, $validated['conversation_id'])
             : $this->startConversation($request, $validated['message']);
 
-        if ($this->inTestMode()) {
-            return $this->cannedStream($request, $conversation->id);
-        }
-
         $settings = app(AiChatSettings::class);
         $offered = $settings->offered($validated['model'] ?? $settings->defaultModel());
+        $replaced = $request->boolean('regenerate') && isset($validated['conversation_id']) ? $this->lastTurn($conversation, $validated['message']) : [];
 
         $response = (new ChatAgent($request->user()))
             ->continue($conversation->id, $request->user())
             ->stream($validated['message'], provider: $offered['provider'] ?? null, model: $offered['model'] ?? null)
-            ->then(fn () => $this->retitle($conversation))
+            // After laravel/ai stores the new turn, so a failed retry keeps the old answer.
+            ->then(function () use ($conversation, $replaced): void {
+                $conversation->messages()->whereKey($replaced)->delete();
+                $this->retitle($conversation);
+            })
             ->usingVercelDataProtocol()
             ->toResponse($request);
 
@@ -172,6 +175,55 @@ class AiChatController
         $response->headers->set('X-Conversation-Id', $conversation->id);
 
         return $this->keepFailuresInTheStream($response);
+    }
+
+    /**
+     * Ids of the latest turn: its user message and everything after it. None
+     * when that message isn't the one asked again: a failed reply stores
+     * nothing, so retrying it must leave the turn before it alone.
+     *
+     * @return list<string>
+     */
+    protected function lastTurn(Conversation $conversation, string $message): array
+    {
+        $last = $conversation->messages()->where('role', 'user')->orderByDesc('id')->first(['id', 'content']);
+
+        if ($last === null || trim((string) $last->getAttribute('content')) !== trim($message)) {
+            return [];
+        }
+
+        return $conversation->messages()->where('id', '>=', $last->getKey())->pluck('id')->all();
+    }
+
+    /**
+     * Rename a chat. Not activity: the list keeps its order.
+     */
+    public function update(Request $request, string $conversation): RedirectResponse
+    {
+        $owned = $this->ownedConversation($request, $conversation);
+        $validated = $request->validate(['title' => ['required', 'string', 'max:100']]);
+
+        $owned->timestamps = false;
+        $owned->update(['title' => $validated['title'], 'renamed_at' => now()]);
+
+        return back();
+    }
+
+    /**
+     * Delete a chat and its messages.
+     */
+    public function destroy(Request $request, string $conversation): RedirectResponse
+    {
+        $owned = $this->ownedConversation($request, $conversation);
+
+        $owned->messages()->delete();
+        $owned->delete();
+
+        // Stay on the chat that's open, unless it was the one deleted.
+        $previous = url()->previous();
+        $stay = str_starts_with($previous, route('ai-chat.index')) && $previous !== route('ai-chat.show', $owned->id);
+
+        return $stay ? back() : to_route('ai-chat.index');
     }
 
     /**
@@ -184,94 +236,6 @@ class AiChatController
         if (in_array($count, GenerateConversationTitle::RETITLE_AT, true)) {
             GenerateConversationTitle::dispatch($conversation->id, $count);
         }
-    }
-
-    /**
-     * Two conditions: the flag a developer turns on, and the environment check
-     * that stops it mattering if the flag ever reaches production.
-     */
-    protected function inTestMode(): bool
-    {
-        return config('ai-chat.test_mode') === true && ! app()->isProduction();
-    }
-
-    /**
-     * Stream a canned reply, picked at random unless `?scenario=` names one.
-     *
-     * Both turns are stored, so history works while there is no provider. A
-     * real model later reads them back as context: fine for local work, which
-     * is all test mode is for.
-     */
-    protected function cannedStream(Request $request, string $conversationId): SymfonyResponse
-    {
-        $scenario = CannedReplies::pick($request->query('scenario'));
-        // A fresh id per reply: the SDK merges frames that share a messageId into one message.
-        $replies = new CannedReplies((string) Str::uuid());
-
-        $conversation = Conversation::query()->findOrFail($conversationId);
-        $user = $request->user();
-        $this->storeTurn($conversation, $user, 'user', (string) $request->input('message'));
-
-        $response = new StreamedResponse(function () use ($replies, $scenario, $conversation, $user): void {
-            $text = '';
-            $calls = [];
-
-            foreach ($replies->frames($scenario) as $frame) {
-                $this->writeFrame($frame);
-
-                match ($frame['type']) {
-                    'text-delta' => $text .= $frame['delta'],
-                    'tool-input-available' => $calls[$frame['toolCallId']] = ['id' => $frame['toolCallId'], 'name' => $frame['toolName'], 'arguments' => $frame['input'], 'result' => null, 'result_id' => null],
-                    'tool-output-available' => $calls[$frame['toolCallId']]['result'] = $frame['output'],
-                    'tool-output-error' => $calls[$frame['toolCallId']] += ['result' => $frame['errorText'], 'failed' => true],
-                    default => null,
-                };
-
-                // Slow enough to watch the reply build.
-                usleep(40_000);
-            }
-
-            if ($scenario !== 'failure') {
-                $this->storeTurn($conversation, $user, 'assistant', $text, array_values($calls));
-            }
-
-            $this->writeFrame('[DONE]');
-        }, headers: [
-            'Cache-Control' => 'no-cache, no-transform',
-            'Content-Type' => 'text/event-stream',
-            // As laravel/ai's own stream: nginx would otherwise deliver it in one piece.
-            'X-Accel-Buffering' => 'no',
-            'x-vercel-ai-ui-message-stream' => 'v1',
-            'X-Conversation-Id' => $conversationId,
-            'X-Chat-Test-Scenario' => $scenario,
-        ]);
-
-        return $this->keepFailuresInTheStream($response);
-    }
-
-    /**
-     * Store one canned turn in the shape laravel/ai stores a real one, so the
-     * chat reopens with its history while there is no provider.
-     *
-     * @param  list<array<string, mixed>>  $toolResults
-     */
-    protected function storeTurn(Conversation $conversation, mixed $user, string $role, string $content, array $toolResults = []): void
-    {
-        $conversation->messages()->create([
-            'id' => (string) Str::uuid7(),
-            'participant_type' => Conversation::participantType($user),
-            'participant_id' => Conversation::participantKey($user),
-            'agent' => ChatAgent::class,
-            'role' => $role,
-            'content' => $content,
-            'attachments' => '[]',
-            'tool_calls' => '[]',
-            'tool_results' => json_encode($toolResults, JSON_THROW_ON_ERROR),
-            'usage' => '[]',
-            'meta' => '[]',
-        ]);
-
-        $conversation->touch();
     }
 
     /**
@@ -289,6 +253,12 @@ class AiChatController
         }
 
         return $response->setCallback(function () use ($stream): void {
+            // Stop aborts the request, and PHP would end at its next write before
+            // laravel/ai stores the turn. Finishing keeps the reply.
+            // ponytail: the model keeps generating after Stop; store the partial text if that cost matters.
+            ignore_user_abort(true);
+            // A long answer, or one with tool calls, can take minutes; PHP's default 30 seconds ends it mid-stream.
+            set_time_limit(300);
             $stopHiding = $this->hideProviderErrors();
 
             try {

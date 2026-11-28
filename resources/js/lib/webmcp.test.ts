@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chatTools, type ChatToolsContext } from './chatTools';
-import { registerWebMcpTools, type WebMcpTool } from './webmcp';
+import { offeredTools, registerWebMcpTools, type WebMcpTool } from './webmcp';
 
 function context(overrides: Partial<ChatToolsContext> = {}): ChatToolsContext {
     return {
@@ -71,8 +71,16 @@ describe('registerWebMcpTools', () => {
     const tools = chatTools(context());
 
     it('does nothing where the browser has no WebMCP', () => {
-        expect(() => registerWebMcpTools(tools, {})())
-            .not.toThrow();
+        expect(() => registerWebMcpTools(tools, {})()).not.toThrow();
+    });
+
+    it('lists what the page offers until withdrawn, with or without WebMCP, so the panel can show it', () => {
+        const withdraw = registerWebMcpTools(tools, {});
+
+        expect(offeredTools.value.map((offered) => offered.name)).toEqual(tools.map((offered) => offered.name));
+
+        withdraw();
+        expect(offeredTools.value).toEqual([]);
     });
 
     it('registers every tool and withdraws them all together', () => {
@@ -100,7 +108,9 @@ describe('registerWebMcpTools', () => {
             return Promise.resolve();
         });
 
-        registerWebMcpTools([{ name: 't', description: 'd', inputSchema: { type: 'object' }, execute: () => ({ ok: true }) }], { modelContext: { registerTool } });
+        registerWebMcpTools([{ name: 't', description: 'd', inputSchema: { type: 'object' }, execute: () => ({ ok: true }) }], {
+            modelContext: { registerTool },
+        });
 
         expect(await execute!({})).toEqual({ content: [{ type: 'text', text: '{"ok":true}' }] });
     });

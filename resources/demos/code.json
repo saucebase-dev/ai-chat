@@ -1,0 +1,27 @@
+{
+    "description": "Code blocks in several languages, for highlighting and copy.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "How do I call the chat API from a script?"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Choosing examples** — a curl call, then the same in TypeScript and PHP."
+                },
+                {
+                    "type": "text",
+                    "text": "Send the message as JSON; the reply streams back as server-sent events.\n\n```bash\ncurl -N https://example.test/chat/stream \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"message\": \"Hello\"}'\n```\n\nThe same from the browser:\n\n```ts\nimport { Chat } from '@ai-sdk/vue';\nimport { DefaultChatTransport } from 'ai';\n\nconst chat = new Chat({\n    transport: new DefaultChatTransport({ api: '/chat/stream' }),\n});\n\nawait chat.sendMessage({ text: 'Hello' });\n```\n\nAnd from Laravel, with the HTTP client:\n\n```php\n$response = Http::withToken($token)\n    ->post('https://example.test/chat/stream', ['message' => 'Hello']);\n```\n\nA reply is a list of parts:\n\n```json\n{ \"role\": \"assistant\", \"parts\": [{ \"type\": \"text\", \"text\": \"Hi!\" }] }\n```"
+                }
+            ]
+        }
+    ]
+}

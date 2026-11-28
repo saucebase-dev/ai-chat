@@ -8,4 +8,6 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::post('chat/messages', [AiChatController::class, 'stream'])->name('ai-chat.stream');
     Route::get('chat/{conversation}/messages', [AiChatController::class, 'messages'])->name('ai-chat.messages');
     Route::get('chat/{conversation}', [AiChatController::class, 'show'])->name('ai-chat.show');
+    Route::patch('chat/{conversation}', [AiChatController::class, 'update'])->name('ai-chat.update');
+    Route::delete('chat/{conversation}', [AiChatController::class, 'destroy'])->name('ai-chat.destroy');
 });

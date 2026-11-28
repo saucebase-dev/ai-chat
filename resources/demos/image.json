@@ -1,0 +1,32 @@
+{
+    "description": "A generated image.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Draw a sunset over a calm sea."
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "tool-generate_image",
+                    "toolCallId": "call-generate_image",
+                    "input": {
+                        "prompt": "A sunset over a calm sea"
+                    },
+                    "state": "output-available",
+                    "output": "{\"url\": \"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzFlMjkzYiIvPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjIwMCIgcj0iOTAiIGZpbGw9IiNmNTllMGIiLz48cmVjdCB5PSIzMzAiIHdpZHRoPSI1MTIiIGhlaWdodD0iMTgyIiBmaWxsPSIjMGY3NjZlIi8+PC9zdmc+\", \"prompt\": \"A sunset over a calm sea\"}"
+                },
+                {
+                    "type": "text",
+                    "text": "Here is a sunset over a calm sea."
+                }
+            ]
+        }
+    ]
+}

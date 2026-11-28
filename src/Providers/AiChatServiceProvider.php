@@ -39,7 +39,7 @@ class AiChatServiceProvider extends ModuleServiceProvider
                 ->where('participant_type', Conversation::participantType($user))
                 ->where('participant_id', Conversation::participantKey($user))
                 ->latest('updated_at')
-                ->get(['id', 'title'])
+                ->get(['id', 'title', 'updated_at'])
                 ->toArray();
         });
     }

@@ -17,6 +17,14 @@ class ToolsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Test mode sends images to the demo provider; these tests are about the real one.
+        config(['ai-chat.test_mode' => false]);
+    }
+
     public function test_the_agent_offers_web_search_the_account_and_images(): void
     {
         $tools = collect((new ChatAgent(User::factory()->create()))->tools());

@@ -1,0 +1,27 @@
+{
+    "description": "A whole file in the reply: the case for the side panel.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Write me a Vue counter component."
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**A complete component** — script, template and a little style, in one file."
+                },
+                {
+                    "type": "text",
+                    "text": "Here is a counter component. Save it as `Counter.vue`:\n\n```vue\n<script setup lang=\"ts\">\nimport { computed, ref } from 'vue';\n\nconst props = withDefaults(defineProps<{\n    start?: number;\n    step?: number;\n    min?: number;\n    max?: number;\n}>(), { start: 0, step: 1, min: -Infinity, max: Infinity });\n\nconst emit = defineEmits<{ change: [value: number] }>();\n\nconst count = ref(props.start);\nconst atMin = computed(() => count.value - props.step < props.min);\nconst atMax = computed(() => count.value + props.step > props.max);\n\nfunction change(by: number): void {\n    count.value += by;\n    emit('change', count.value);\n}\n\nfunction reset(): void {\n    count.value = props.start;\n    emit('change', count.value);\n}\n</script>\n\n<template>\n    <div class=\"counter\">\n        <button type=\"button\" :disabled=\"atMin\" @click=\"change(-step)\">−</button>\n        <output>{{ count }}</output>\n        <button type=\"button\" :disabled=\"atMax\" @click=\"change(step)\">+</button>\n        <button type=\"button\" class=\"reset\" @click=\"reset\">Reset</button>\n    </div>\n</template>\n\n<style scoped>\n.counter {\n    display: inline-flex;\n    align-items: center;\n    gap: 0.5rem;\n}\n\noutput {\n    min-width: 3ch;\n    text-align: center;\n    font-variant-numeric: tabular-nums;\n}\n</style>\n```\n\nUse it with `<Counter :start=\"5\" :max=\"10\" @change=\"save\" />`."
+                }
+            ]
+        }
+    ]
+}

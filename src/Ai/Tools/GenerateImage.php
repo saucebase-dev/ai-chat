@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Image;
 use Laravel\Ai\Tools\Request;
+use Modules\AiChat\Ai\Demo\Demos;
 use Modules\AiChat\Settings\AiChatSettings;
 use Modules\AiChat\Usage;
 use Stringable;
@@ -49,7 +50,7 @@ class GenerateImage implements Tool
         }
 
         $settings = app(AiChatSettings::class);
-        $config = [
+        $config = Demos::enabled() ? ['provider' => Demos::provider()] : [
             'provider' => $settings->image_provider ?? config('ai-chat.images.provider'),
             'model' => $settings->image_model ?? config('ai-chat.images.model'),
             'quality' => $settings->image_quality ?? config('ai-chat.images.quality'),

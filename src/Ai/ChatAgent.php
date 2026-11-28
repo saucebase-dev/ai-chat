@@ -4,6 +4,7 @@ namespace Modules\AiChat\Ai;
 
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Ai\Attributes\MaxSteps;
+use Laravel\Ai\Attributes\RepairToolCalls;
 use Laravel\Ai\Concerns\RemembersConversations;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\HasTools;
@@ -17,9 +18,11 @@ use Modules\AiChat\Settings\AiChatSettings;
 use Stringable;
 
 /**
- * The assistant behind the chat page.
+ * The assistant behind the chat page. A call to a tool that doesn't exist fails
+ * that call and tells the model which tools there are, instead of ending the reply.
  */
 #[MaxSteps(8)]
+#[RepairToolCalls]
 class ChatAgent implements Agent, HasTools, RemembersConversationsContract
 {
     use Promptable, RemembersConversations;

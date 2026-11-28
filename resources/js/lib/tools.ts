@@ -42,21 +42,108 @@ export function imagesIn(parts: { type: string; state?: string; output?: unknown
     });
 }
 
-export type Step = { kind: 'reasoning'; text: string } | { kind: 'tool'; name: string; state: 'running' | 'done' | 'failed' };
+export type Step =
+    | { kind: 'reasoning'; text: string; streaming: boolean }
+    | {
+          kind: 'tool';
+          name: string;
+          state: 'running' | 'done' | 'failed';
+          input?: unknown;
+          output?: unknown;
+          error?: string;
+      };
 
-const STATES: Record<string, 'done' | 'failed'> = { 'output-available': 'done', 'output-error': 'failed' };
+const STATES: Record<string, 'done' | 'failed'> = {
+    'output-available': 'done',
+    'output-error': 'failed',
+};
+
+type Part = {
+    type: string;
+    text?: string;
+    state?: string;
+    input?: unknown;
+    output?: unknown;
+    errorText?: string;
+};
 
 /** What a reply did before answering, in the order it streamed: reasoning and tool calls. */
-export function stepsIn(parts: { type: string; text?: string; state?: string }[]): Step[] {
+export function stepsIn(parts: Part[]): Step[] {
     return parts.flatMap((part): Step[] => {
         if (part.type === 'reasoning') {
-            return part.text?.trim() ? [{ kind: 'reasoning', text: part.text }] : [];
+            return part.text?.trim()
+                ? [
+                      {
+                          kind: 'reasoning',
+                          text: part.text,
+                          streaming: part.state === 'streaming',
+                      },
+                  ]
+                : [];
         }
 
         if (part.type.startsWith('tool-')) {
-            return [{ kind: 'tool', name: part.type.slice(5), state: STATES[part.state ?? ''] ?? 'running' }];
+            const step: Step = {
+                kind: 'tool',
+                name: part.type.slice(5),
+                state: STATES[part.state ?? ''] ?? 'running',
+            };
+
+            return [
+                {
+                    ...step,
+                    ...('input' in part && { input: part.input }),
+                    ...('output' in part && { output: part.output }),
+                    ...(part.errorText !== undefined && {
+                        error: part.errorText,
+                    }),
+                },
+            ];
         }
 
         return [];
     });
+}
+
+export interface Source {
+    url: string;
+    title: string;
+}
+
+/** The links a reply cited (web search), once each, in the order they came. */
+export function sourcesIn(parts: { type: string; url?: string; title?: string }[]): Source[] {
+    const seen = new Map<string, Source>();
+
+    for (const part of parts) {
+        if (part.type === 'source-url' && part.url && !seen.has(part.url)) {
+            seen.set(part.url, {
+                url: part.url,
+                title: part.title || hostOf(part.url),
+            });
+        }
+    }
+
+    return [...seen.values()];
+}
+
+function hostOf(url: string): string {
+    try {
+        return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+        return url;
+    }
+}
+
+/**
+ * Sent, and the reply shows nothing yet: the stream opens with an empty step and
+ * empty parts before the first words, so the request status alone would blink the placeholder.
+ */
+export function waitingForReply(status: string, messages: { role: string; parts: { type: string; text?: string }[] }[]): boolean {
+    const reply = messages.at(-1);
+    // Text and reasoning show nothing until their first words arrive.
+    const shown =
+        reply?.role === 'assistant' &&
+        reply.parts.some((part) => part.type !== 'step-start' && (part.text === undefined || part.text.trim() !== ''));
+
+    return status === 'submitted' || (status === 'streaming' && !shown);
 }
