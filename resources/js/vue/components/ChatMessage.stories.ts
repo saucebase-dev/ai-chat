@@ -38,7 +38,11 @@ export const Assistant = meta.story({
         },
     },
     play: async ({ canvas }) => {
-        await expect(await canvas.findByRole('table')).toBeVisible();
+        // The markdown renderer loads its parts on first use: under a full test run
+        // that takes longer than findBy's one second.
+        await expect(
+            await canvas.findByRole('table', {}, { timeout: 5000 }),
+        ).toBeVisible();
         await expect(canvas.getByRole('button', { name: 'Steps' })).toBeVisible();
     },
 });

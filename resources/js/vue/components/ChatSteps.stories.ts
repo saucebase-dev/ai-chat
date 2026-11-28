@@ -43,6 +43,6 @@ export const Failed = meta.story({
         steps: [{ kind: 'tool', name: 'generate_image', state: 'failed' }],
     },
     play: async ({ canvas }) => {
-        await expect(canvas.getByText('generate image')).toBeVisible();
+        await expect(canvas.getByText('Could not create the image')).toBeVisible();
     },
 });
