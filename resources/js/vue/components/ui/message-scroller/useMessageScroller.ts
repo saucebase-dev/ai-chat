@@ -612,7 +612,19 @@ function createEngine(props: MessageScrollerProviderProps) {
 
     // --- content / resize handling ---------------------------------------------
 
+    /**
+     * Anchors that were already there (a loaded transcript, a prepended page) are not new turns.
+     * Left unhandled, the first swap that kept the count (a placeholder out, the reply in) took
+     * the transcript's first question for a new one and scrolled to the top.
+     */
+    function markHandled(elements: HTMLElement[]) {
+        for (const element of elements) {
+            if (element.dataset.scrollAnchor === 'true') handledScrollAnchors.add(element);
+        }
+    }
+
     function applyContentChange(children: HTMLElement[], previousCount: number, previousFirst: HTMLElement | null) {
+        if (previousCount === 0) markHandled(children);
         if (flushPendingScrollToMessage()) return;
         if (previousCount === 0) {
             if (applyDefaultScrollPosition() || (children.length > 0 && autoScroll() && scrollToEnd({ behavior: 'auto' }))) {
@@ -623,6 +635,7 @@ function createEngine(props: MessageScrollerProviderProps) {
             return;
         }
         const previousIndex = previousFirst ? children.indexOf(previousFirst) : -1;
+        if (previousIndex > 0) markHandled(children.slice(0, previousIndex));
         if (preserveScrollOnPrepend && previousIndex > 0) {
             applyPrependRestore();
             return;

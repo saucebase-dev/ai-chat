@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import ChatMarkdown from './ChatMarkdown.vue';
 import { Spinner } from './ui/spinner';
 import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceIcon, TraceLine, TraceTitle } from './ui/trace';
 import { toolLabel, type Step } from '../../lib/tools';
@@ -13,9 +13,10 @@ import IconError from '~icons/heroicons/exclamation-circle';
  * steps: the SDK edits a message's parts array in place, so a child given that
  * array would never see it change.
  *
- * Reasoning follows shadcn-vue's Reasoning (built on Trace): a plain "Thinking…"
- * line until its first words, then open while they stream and closed once done;
- * a click takes over from there.
+ * Reasoning is built on Trace, like shadcn-vue's Reasoning: a plain "Thinking…" line
+ * until its first words, then a closed line that opens onto the thought. Closed while
+ * it streams too: a thought that opened, grew and closed again moved the reply under
+ * the reader and pulled the view back up.
  */
 const props = defineProps<{
     steps: Step[];
@@ -35,9 +36,6 @@ function asJson(value: unknown): string {
     return JSON.stringify(value, null, 2);
 }
 
-/** Opened or closed by a click; unset follows the stream. */
-const opened = ref<Record<number, boolean>>({});
-
 const thinking = (step: Step) => step.kind === 'reasoning' && !!props.streaming && step.streaming;
 
 const hasInput = (input: unknown) =>
@@ -54,7 +52,7 @@ const hasInput = (input: unknown) =>
                 <TraceIcon><IconBrain /></TraceIcon>
                 <TraceTitle>{{ $t('Thinking…') }}</TraceTitle>
             </TraceLine>
-            <TraceCollapsible v-else :open="opened[index] ?? thinking(step)" @update:open="opened[index] = $event">
+            <TraceCollapsible v-else>
                 <TraceCollapsibleTrigger>
                     <TraceLine v-if="step.kind === 'reasoning'" :status="thinking(step) ? 'running' : undefined">
                         <TraceIcon><IconBrain /></TraceIcon>
@@ -75,7 +73,8 @@ const hasInput = (input: unknown) =>
                     </TraceLine>
                 </TraceCollapsibleTrigger>
                 <TraceCollapsibleContent>
-                    <p v-if="step.kind === 'reasoning'" class="text-sm whitespace-pre-line">{{ step.text }}</p>
+                    <!-- Markdown, like a reply: models write their thoughts with headings and bold. -->
+                    <ChatMarkdown v-if="step.kind === 'reasoning'" :content="step.text" class="text-muted-foreground text-sm" />
                     <div v-else class="flex flex-col gap-2 text-xs">
                         <pre v-if="hasInput(step.input)" class="bg-muted overflow-x-auto rounded-md p-2 font-mono">{{
                             asJson(step.input)

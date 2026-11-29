@@ -5,17 +5,17 @@ import { Chat } from '@ai-sdk/vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { onKeyStroke, useIntersectionObserver } from '@vueuse/core';
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, useTemplateRef, watch } from 'vue';
 import IconSparkles from '~icons/heroicons/sparkles';
 import type { Artifact } from '../components/artifact';
 import { openArtifactKey } from '../components/artifact';
 import ChatArtifact from '../components/ChatArtifact.vue';
 import ChatInput from '../components/ChatInput.vue';
 import ChatMessage from '../components/ChatMessage.vue';
+import ChatScrollButton from '../components/ChatScrollButton.vue';
 import ChatUsageBar from '../components/ChatUsageBar.vue';
 import {
     MessageScroller,
-    MessageScrollerButton,
     MessageScrollerContent,
     MessageScrollerItem,
     MessageScrollerProvider,
@@ -102,6 +102,15 @@ async function guardedFetch(request: RequestInfo | URL, init?: RequestInit): Pro
     return response;
 }
 
+// Messages are `content-visibility: auto` (MessageScrollerItem), sized at a 10rem estimate until
+// laid out. A message arriving now is laid out at its real size first, then joins them once the
+// browser has remembered it: sized by the estimate, a new question was placed by the scroller
+// 118px off and the view dropped and jumped back. Loaded ones (the page's, older pages) are
+// settled from the start, as before.
+const settled = reactive(new Set<string>());
+const settle = (messages: { id: string }[]) => messages.forEach((message) => settled.add(message.id));
+settle(props.initialMessages);
+
 const chat = new Chat({
     messages: props.initialMessages,
     transport: new DefaultChatTransport({
@@ -169,6 +178,19 @@ function refreshSessions(): void {
 }
 
 const busy = computed(() => chat.status === 'submitted' || chat.status === 'streaming');
+const questions = computed(() => chat.messages.filter((message) => message.role === 'user').length);
+
+watch(
+    () => chat.messages.map((message) => message.id),
+    (ids) => {
+        const fresh = ids.filter((id) => !settled.has(id));
+
+        // Two frames: one to lay it out, one for the browser to keep its size.
+        if (fresh.length) {
+            requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach((id) => settled.add(id))));
+        }
+    },
+);
 
 // Counted as it is sent, not when the server answers; each reload of `usage` replaces it with the server's count.
 const usage = ref(props.usage);
@@ -182,11 +204,8 @@ watch(
 const hasOlder = ref(props.hasOlder);
 const loadingOlder = ref(false);
 const olderMarker = useTemplateRef<HTMLElement>('olderMarker');
-let markerVisible = false;
 useIntersectionObserver(olderMarker, ([entry]) => {
-    markerVisible = entry?.isIntersecting ?? false;
-
-    if (markerVisible) {
+    if (entry?.isIntersecting) {
         loadOlder();
     }
 });
@@ -211,6 +230,7 @@ async function loadOlder(): Promise<void> {
 
         // Another chat opened meanwhile: these belong to the one left (its marker is checked below).
         if (older && id === conversationId.value) {
+            settle(older.messages);
             chat.messages = [...older.messages, ...chat.messages];
             // An empty page can't move the cursor: asking again would fetch the same page forever.
             hasOlder.value = older.has_older && older.messages.length > 0;
@@ -225,11 +245,21 @@ async function loadOlder(): Promise<void> {
     }
 
     // Still in view (short messages, or the chat opened meanwhile): the observer won't fire again, so load now.
+    // Measured after the frame where the scroller restores the position: the observer's last answer
+    // predates the prepend, and trusting it loaded a second page nobody scrolled to.
     await nextTick();
+    await new Promise(requestAnimationFrame);
 
-    if (markerVisible) {
+    if (markerInView()) {
         loadOlder();
     }
+}
+
+function markerInView(): boolean {
+    const marker = olderMarker.value?.getBoundingClientRect();
+    const viewport = olderMarker.value?.closest('[data-slot=message-scroller-viewport]')?.getBoundingClientRect();
+
+    return !!marker && !!viewport && marker.bottom > viewport.top && marker.top < viewport.bottom;
 }
 
 // Another conversation (or a new chat) was opened: a full visit brings new initialMessages.
@@ -239,6 +269,7 @@ watch(
         // A reply still streaming belongs to the chat being left.
         chat.stop();
         conversationId.value = props.conversationId;
+        settle(messages);
         chat.messages = messages;
         hasOlder.value = props.hasOlder;
         artifact.value = null;
@@ -331,11 +362,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <AppLayout :title="$t('Chat')">
+    <AppLayout :title="$t('Chat')" resizable>
         <div class="flex h-full min-h-0" data-chat-page>
             <section class="flex min-w-0 flex-1 flex-col">
-                <!-- Opens on the newest question when a chat loads, then follows the reply while the reader stays at the bottom. -->
-                <MessageScrollerProvider :key="scrollKey" auto-scroll default-scroll-position="last-anchor">
+                <!-- Opens at the end, and a new question goes there (ChatScrollButton); nothing else moves the view.
+                     No anchors: holding the question at the top took a spacer under the messages, a blank screen
+                     that, shrinking, pulled the view about. No auto-scroll: chasing the reply moved the text away. -->
+                <!-- scroll-edge-threshold: the pb-48 gap (192px) plus the default 8, so "at the end" means the last
+                     message is in view, and the blank gap alone never shows the ↓ button. -->
+                <MessageScrollerProvider :key="scrollKey" default-scroll-position="end" :scroll-edge-threshold="200">
                     <MessageScroller class="flex-1">
                         <MessageScrollerViewport>
                             <!-- Outside the content: the scroller treats each of its children as a message. -->
@@ -348,7 +383,8 @@ onBeforeUnmount(() => {
                             >
                                 {{ $t('Loading older messages…') }}
                             </p>
-                            <MessageScrollerContent :aria-busy="busy" class="mx-auto w-full max-w-3xl px-4 py-6">
+                            <!-- pb-48: a fixed gap under the last message. Fixed, it never shrinks and pulls the view. -->
+                            <MessageScrollerContent :aria-busy="busy" class="mx-auto w-full max-w-3xl px-4 pt-6 pb-48">
                                 <div
                                     v-if="chat.messages.length === 0"
                                     class="mt-16 flex flex-col items-center gap-3 text-center"
@@ -380,13 +416,7 @@ onBeforeUnmount(() => {
                                     v-for="(message, index) in chat.messages"
                                     :key="message.id"
                                     :message-id="message.id"
-                                    :scroll-anchor="message.role === 'user'"
-                                    :class="{
-                                        // While a turn arrives, its two messages lay out at once: under `auto` a new one is sized
-                                        // at its 10rem estimate for a frame, and what follows jumps. Only then: it upsets the
-                                        // scroller's position on a prepend of older messages.
-                                        '[content-visibility:visible]': busy && index >= chat.messages.length - 2,
-                                    }"
+                                    :class="{ '[content-visibility:visible]': !settled.has(message.id) }"
                                 >
                                     <ChatMessage
                                         :message="message"
@@ -421,7 +451,7 @@ onBeforeUnmount(() => {
                                 </div>
                             </MessageScrollerContent>
                         </MessageScrollerViewport>
-                        <MessageScrollerButton direction="end" />
+                        <ChatScrollButton :busy="busy" :questions="questions" />
                     </MessageScroller>
                 </MessageScrollerProvider>
 
