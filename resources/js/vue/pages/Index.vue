@@ -4,14 +4,15 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { Chat } from '@ai-sdk/vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { DefaultChatTransport, type UIMessage } from 'ai';
-import { onKeyStroke } from '@vueuse/core';
-import { computed, onBeforeUnmount, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
+import { onKeyStroke, useIntersectionObserver } from '@vueuse/core';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
 import IconSparkles from '~icons/heroicons/sparkles';
 import type { Artifact } from '../components/artifact';
 import { openArtifactKey } from '../components/artifact';
 import ChatArtifact from '../components/ChatArtifact.vue';
 import ChatInput from '../components/ChatInput.vue';
 import ChatMessage from '../components/ChatMessage.vue';
+import ChatUsageBar from '../components/ChatUsageBar.vue';
 import {
     MessageScroller,
     MessageScrollerButton,
@@ -23,19 +24,24 @@ import {
 import { chatTools } from '../../lib/chatTools';
 import { csrfToken } from '../../lib/http';
 import { waitingForReply } from '../../lib/tools';
-import type { Session } from '../../lib/sessions';
+import type { SessionList } from '../../lib/sessions';
+import type { Usage } from '../../lib/usage';
 import { registerWebMcpTools } from '../../lib/webmcp';
 
 const props = defineProps<{
     conversationId: string | null;
+    /** The newest messages only: older ones load as the reader scrolls up. */
     initialMessages: UIMessage[];
+    hasOlder: boolean;
+    /** This month's messages against the plan's limit; null without one. */
+    usage: Usage | null;
     /** The models the admin offers. Fewer than two: no picker. */
     models: { label: string; model: string }[];
     defaultModel: string | null;
 }>();
 
 const page = usePage();
-const sessions = computed(() => (page.props.chat as { sessions: Session[] } | undefined)?.sessions ?? []);
+const sessions = computed(() => (page.props.chat as { sessions?: SessionList } | undefined)?.sessions?.data ?? []);
 
 const conversationId = ref(props.conversationId);
 const input = ref('');
@@ -126,8 +132,15 @@ const chat = new Chat({
 
         refreshSessions();
     },
-    // A refused message was never stored: take it back into the box to edit.
+    // A refused message was never stored: take it back into the box to edit, and the count back from the server.
     onError: () => {
+        // Back to the server's last count, then ask again: a reply cut off mid-way may still have been stored.
+        usage.value = props.usage;
+
+        if (!adopting) {
+            router.reload({ only: ['usage'] });
+        }
+
         const last = chat.messages.findLastIndex((message) => message.role === 'user');
 
         if (problem.value && last !== -1) {
@@ -144,7 +157,8 @@ const chat = new Chat({
 function refreshSessions(): void {
     // The move onto /chat/{id} reloads the list itself.
     if (!adopting) {
-        router.reload({ only: ['chat'] });
+        // The message just stored counts against the month's allowance too.
+        router.reload({ only: ['chat', 'usage'] });
     }
 
     const milestones = (page.props.chat as { retitle_at?: number[] } | undefined)?.retitle_at ?? [];
@@ -157,6 +171,68 @@ function refreshSessions(): void {
 
 const busy = computed(() => chat.status === 'submitted' || chat.status === 'streaming');
 
+// Counted as it is sent, not when the server answers; each reload of `usage` replaces it with the server's count.
+const usage = ref(props.usage);
+watch(
+    () => props.usage,
+    (counted) => (usage.value = counted),
+);
+
+// Older messages load when the marker above them scrolls into view, and go before the
+// ones shown. The scroller keeps what the reader sees in place (preserve-scroll-on-prepend).
+const hasOlder = ref(props.hasOlder);
+const loadingOlder = ref(false);
+const olderMarker = useTemplateRef<HTMLElement>('olderMarker');
+let markerVisible = false;
+useIntersectionObserver(olderMarker, ([entry]) => {
+    markerVisible = entry?.isIntersecting ?? false;
+
+    if (markerVisible) {
+        loadOlder();
+    }
+});
+
+async function loadOlder(): Promise<void> {
+    const first = chat.messages[0];
+
+    if (!hasOlder.value || loadingOlder.value || !first || !conversationId.value) {
+        return;
+    }
+
+    const id = conversationId.value;
+    loadingOlder.value = true;
+    let failed = false;
+
+    try {
+        const response = await fetch(route('ai-chat.history', { conversation: id, before: first.id }), {
+            headers: { Accept: 'application/json' },
+        });
+        failed = !response.ok;
+        const older = failed ? null : ((await response.json()) as { messages: UIMessage[]; has_older: boolean });
+
+        // Another chat opened meanwhile: these belong to the one left (its marker is checked below).
+        if (older && id === conversationId.value) {
+            chat.messages = [...older.messages, ...chat.messages];
+            // An empty page can't move the cursor: asking again would fetch the same page forever.
+            hasOlder.value = older.has_older && older.messages.length > 0;
+        }
+    } finally {
+        loadingOlder.value = false;
+    }
+
+    // A failure leaves the marker to try again when it next comes into view.
+    if (failed) {
+        return;
+    }
+
+    // Still in view (short messages, or the chat opened meanwhile): the observer won't fire again, so load now.
+    await nextTick();
+
+    if (markerVisible) {
+        loadOlder();
+    }
+}
+
 // Another conversation (or a new chat) was opened: a full visit brings new initialMessages.
 watch(
     () => props.initialMessages,
@@ -165,6 +241,7 @@ watch(
         chat.stop();
         conversationId.value = props.conversationId;
         chat.messages = messages;
+        hasOlder.value = props.hasOlder;
         artifact.value = null;
         problem.value = null;
         sessionExpired.value = false;
@@ -177,7 +254,7 @@ watch(
 // /chat comes back empty, a revisited one without its later messages. Reload them.
 const stopListening = router.on('navigate', (event) => {
     if (event.detail.type === 'history') {
-        router.reload({ only: ['conversationId', 'initialMessages'] });
+        router.reload({ only: ['conversationId', 'initialMessages', 'hasOlder'] });
     }
 });
 
@@ -206,6 +283,11 @@ function send(text: string = input.value): void {
 
     input.value = '';
     problem.value = null;
+
+    if (usage.value) {
+        usage.value = { ...usage.value, used: usage.value.used + 1 };
+    }
+
     chat.sendMessage({ text });
 }
 
@@ -257,6 +339,16 @@ onBeforeUnmount(() => {
                 <MessageScrollerProvider :key="scrollKey" auto-scroll default-scroll-position="last-anchor">
                     <MessageScroller class="flex-1">
                         <MessageScrollerViewport>
+                            <!-- Outside the content: the scroller treats each of its children as a message. -->
+                            <p
+                                v-if="hasOlder"
+                                ref="olderMarker"
+                                class="text-muted-foreground pt-4 text-center text-xs"
+                                :class="{ shimmer: loadingOlder }"
+                                data-testid="chat-older"
+                            >
+                                {{ $t('Loading older messages…') }}
+                            </p>
                             <MessageScrollerContent :aria-busy="busy" class="mx-auto w-full max-w-3xl px-4 py-6">
                                 <div
                                     v-if="chat.messages.length === 0"
@@ -333,10 +425,15 @@ onBeforeUnmount(() => {
                     v-model:model="model"
                     :models="models"
                     :busy="busy"
+                    :usage="usage"
                     class="mx-auto w-full max-w-3xl px-4 pb-4"
                     @send="send()"
                     @stop="chat.stop()"
-                />
+                >
+                    <template #top>
+                        <ChatUsageBar :usage="usage" />
+                    </template>
+                </ChatInput>
             </section>
 
             <ChatArtifact v-if="artifact" :artifact="artifact" @close="artifact = null" />

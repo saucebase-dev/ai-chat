@@ -5,8 +5,8 @@ namespace Modules\AiChat\Providers;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Laravel\Ai\AiManager;
-use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Jobs\GenerateConversationTitle;
+use Modules\AiChat\Sessions;
 use Saucebase\Core\Providers\ModuleServiceProvider;
 
 class AiChatServiceProvider extends ModuleServiceProvider
@@ -20,8 +20,8 @@ class AiChatServiceProvider extends ModuleServiceProvider
 
     /**
      * The session list sits in the app sidebar on every signed-in page, so it
-     * is shared rather than passed per page. The conversations table's
-     * participant/updated_at index covers the query.
+     * is shared rather than passed per page: the newest chats and the pinned
+     * ones; "Show more" (`ai-chat.sessions.more`) raises how many.
      */
     protected function shareInertiaData(): void
     {
@@ -31,16 +31,7 @@ class AiChatServiceProvider extends ModuleServiceProvider
         Inertia::share('chat.sessions', function (): array {
             $user = Auth::user();
 
-            if ($user === null) {
-                return [];
-            }
-
-            return Conversation::query()
-                ->where('participant_type', Conversation::participantType($user))
-                ->where('participant_id', Conversation::participantKey($user))
-                ->latest('updated_at')
-                ->get(['id', 'title', 'updated_at'])
-                ->toArray();
+            return $user === null ? ['data' => [], 'has_more' => false] : Sessions::shared($user);
         });
     }
 }

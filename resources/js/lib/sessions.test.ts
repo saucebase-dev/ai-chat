@@ -37,4 +37,14 @@ describe('groupSessions', () => {
 
         expect(lateNight[0].label).toBe('Yesterday');
     });
+
+    it('puts pinned chats first, under Pinned, whatever their age', () => {
+        const pinned = { ...at('2026-01-01T10:00:00', 'old-pinned'), pinned_at: '2026-11-28T10:00:00' };
+        const groups = groupSessions([at('2026-11-28T09:00:00', 'today'), pinned], now);
+
+        expect(groups.map((group) => [group.label, group.sessions.map((session) => session.id)])).toEqual([
+            ['Pinned', ['old-pinned']],
+            ['Today', ['today']],
+        ]);
+    });
 });

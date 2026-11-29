@@ -23,6 +23,10 @@ const props = defineProps<{
     node: { lang?: string | null; value: string };
 }>();
 
+// The renderer also passes markdownParser, nodeRenderers, deep and parentNode; falling
+// through to the div, they land as attributes, and parentNode (a read-only DOM getter) warns.
+defineOptions({ inheritAttrs: false });
+
 const language = computed(() => props.node.lang || 'text');
 const lines = useHighlightedCode(() => props.node.value, language);
 const openArtifact = inject(openArtifactKey, null);

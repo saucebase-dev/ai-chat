@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Ai\ChatAgent;
+use Modules\AiChat\Http\Controllers\AiChatController;
 use Tests\TestCase;
 
 class HistoryTest extends TestCase
@@ -18,6 +19,86 @@ class HistoryTest extends TestCase
         parent::setUp();
 
         $this->withoutVite();
+    }
+
+    /**
+     * A chat of $count messages, "Message 1" the oldest, alternating user and assistant.
+     */
+    protected function longChat(User $user, int $count): string
+    {
+        $conversation = Conversation::create([
+            'id' => (string) Str::uuid(),
+            'participant_type' => $user->getMorphClass(),
+            'participant_id' => $user->getKey(),
+            'title' => 'Long',
+        ]);
+
+        foreach (range(1, $count) as $n) {
+            $conversation->messages()->create([
+                // Spaced a millisecond apart: ids generated in the same millisecond have no set order.
+                'id' => (string) Str::uuid7(now()->subSeconds(10)->addMilliseconds($n)),
+                'participant_type' => $user->getMorphClass(),
+                'participant_id' => $user->getKey(),
+                'agent' => ChatAgent::class,
+                'role' => $n % 2 ? 'user' : 'assistant',
+                'content' => "Message {$n}",
+                'attachments' => '[]',
+                'tool_calls' => '[]',
+                'tool_results' => '[]',
+                'usage' => '[]',
+                'meta' => '[]',
+            ]);
+        }
+
+        return $conversation->id;
+    }
+
+    /** @param  list<array<string, mixed>>  $messages */
+    protected function texts(array $messages): array
+    {
+        return array_map(fn (array $message): string => $message['parts'][0]['text'], $messages);
+    }
+
+    public function test_a_long_chat_opens_on_its_latest_messages(): void
+    {
+        $user = User::factory()->create();
+        $id = $this->longChat($user, 120);
+
+        $props = $this->actingAs($user)->get(route('ai-chat.show', $id))->viewData('page')['props'];
+
+        $this->assertSame(array_map(fn ($n) => "Message {$n}", range(71, 120)), $this->texts($props['initialMessages']));
+        $this->assertTrue($props['hasOlder']);
+        $this->assertSame(AiChatController::MESSAGES_PER_PAGE, 50);
+    }
+
+    public function test_older_messages_load_a_page_at_a_time(): void
+    {
+        $user = User::factory()->create();
+        $id = $this->longChat($user, 120);
+        $first = $this->actingAs($user)->get(route('ai-chat.show', $id))->viewData('page')['props']['initialMessages'][0]['id'];
+
+        $page = $this->actingAs($user)->getJson(route('ai-chat.history', ['conversation' => $id, 'before' => $first]))->assertOk();
+        $this->assertSame(array_map(fn ($n) => "Message {$n}", range(21, 70)), $this->texts($page->json('messages')));
+        $this->assertTrue($page->json('has_older'));
+
+        $last = $this->actingAs($user)->getJson(route('ai-chat.history', ['conversation' => $id, 'before' => $page->json('messages.0.id')]));
+        $this->assertSame(array_map(fn ($n) => "Message {$n}", range(1, 20)), $this->texts($last->json('messages')));
+        $this->assertFalse($last->json('has_older'));
+    }
+
+    public function test_a_short_chat_has_nothing_older(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('ai-chat.show', $this->longChat($user, 4)))
+            ->assertInertia(fn ($page) => $page->has('initialMessages', 4)->where('hasOlder', false));
+    }
+
+    public function test_no_one_else_reads_a_chats_history(): void
+    {
+        $id = $this->longChat(User::factory()->create(), 4);
+
+        $this->actingAs(User::factory()->create())->getJson(route('ai-chat.history', ['conversation' => $id]))->assertNotFound();
     }
 
     public function test_a_test_mode_chat_reopens_with_its_history(): void

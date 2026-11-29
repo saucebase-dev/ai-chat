@@ -14,11 +14,12 @@ Paths are relative to `modules/ai-chat/` unless they say otherwise. Commands run
 | Agent | `src/Ai/ChatAgent.php` (instructions, tools), `src/Ai/ConversationTitleAgent.php` |
 | Tools | `src/Ai/Tools/AboutMyAccount.php` (the example of an app tool), `GenerateImage.php`; web search is laravel/ai's provider `WebSearch` |
 | HTTP | `src/Http/Controllers/AiChatController.php` (index, show, messages, stream, update, destroy) |
+| Sidebar list | `src/Sessions.php` (pinned + newest, Show more) |
 | Limits | `src/Usage.php`, `routes/capabilities.php` |
 | Admin | `src/Settings/AiChatSettings.php`, `src/Filament/Pages/AiChatSettings.php`, `src/Filament/Resources/Conversations/` |
 | Jobs | `src/Jobs/GenerateConversationTitle.php` |
 | Test mode | `src/Ai/Demo/` (`Demos`, `DemoProvider`, `DemoGateway`), demos in `resources/demos/*.json` |
-| Page | `resources/js/vue/pages/Index.vue`, `components/ChatMessage.vue`, `ChatSteps.vue`, `ChatSessions.vue` (date groups, rename, delete), `WebMcpMenuItem.vue` |
+| Page | `resources/js/vue/pages/Index.vue`, `components/ChatMessage.vue`, `ChatSteps.vue`, `ChatSessions.vue` (date groups, rename, delete), `ChatInputBar.vue` (the strip above the box, `ChatInput`'s `top` slot), `ChatUsageBar.vue`, `WebMcpMenuItem.vue` |
 | Browser lib | `resources/js/lib/tools.ts` (step labels, images), `sessions.ts` (date groups), `dictation.ts`, `chatTools.ts` + `webmcp.ts` (WebMCP) |
 
 ## Adding a tool
@@ -37,6 +38,7 @@ Provider-hosted tools (`WebSearch`) stream no parts: the steps list never shows 
 - Over the monthly message limit the route answers 429 JSON before creating anything. The page shows the message and puts the text back in the box (422 too).
 - laravel/ai stores the turn only after the stream completes. So the stream sets `ignore_user_abort(true)` (Stop would otherwise end PHP before storing; the reply finishes and is kept) and `set_time_limit(300)` (the default 30 s cuts long replies).
 - `regenerate: true` (Ask again, Try again) deletes the previous turn after the new one is stored, only when its question matches: a failed reply stores nothing, so the turn before it stays.
+- A chat opens on its newest 50 messages (`AiChatController::MESSAGES_PER_PAGE`, `hasOlder`). Older pages come from `GET chat/{id}/history?before=<message id>` when the marker above the messages scrolls into view, and go before the ones shown. The marker sits outside `MessageScrollerContent`: the scroller treats each of its children as a message, and keeps the view in place on a prepend by its first one.
 - The page reloads `initialMessages` on back/forward (Inertia's `navigate` event, type `history`): history keeps each page's first props.
 
 ## Test mode
@@ -49,7 +51,7 @@ Each demo is a file, `resources/demos/<name>.json`: `description`, `messages` (a
 
 ## Sessions
 
-`PATCH chat/{id}` renames (sets `renamed_at`, so `GenerateConversationTitle` leaves it alone; `updated_at` untouched), `DELETE chat/{id}` removes the chat and its messages and returns to the open chat, or to a new one when that was the one deleted. `chat.sessions` carries `updated_at` for the sidebar's date groups.
+`PATCH chat/{id}` renames (sets `renamed_at`, so `GenerateConversationTitle` leaves it alone; `updated_at` untouched) or pins (`pinned: bool` sets or clears `pinned_at`; pinned chats lead the list under Pinned, `groupSessions()`), `DELETE chat/{id}` removes the chat and its messages and returns to the open chat, or to a new one when that was the one deleted. `chat.sessions` is `{data, has_more}`: every pinned chat and the newest 50 others (`Sessions::PER_PAGE`), each with `updated_at` for the date groups. Show more (`POST chat/sessions/more`) raises the count for the rest of the login session, so every reload of the shared list (a message, a rename, another page) returns the same list and nothing is kept in the browser.
 
 ## WebMCP
 
@@ -57,7 +59,7 @@ Each demo is a file, `resources/demos/<name>.json`: `description`, `messages` (a
 
 ## Limits
 
-`ai_chat_messages` and `ai_chat_images` are billing limits. A key none of the user's plans declares is unlimited (billing would read it as 0). Messages are counted from stored user messages since the 1st; images from files in `ai-chat/images/{user}/{Y-m}` on the public disk.
+`ai_chat_messages` and `ai_chat_images` are billing limits. The chat page's `usage` prop (`used`, `limit`, `upgrade_url` when billing has `billing.plans`; null without a limit) feeds `ChatUsageBar` in the box's `top` slot: nothing below 80% (`lib/usage.ts`), a muted "You've used 40 of 50" bar from there (✕ hides it until next month, `localStorage` `ai-chat:usage-dismissed`), an orange one at the limit, which stays, and Send is disabled. The page counts a message as it is sent (optimistic); each reload of `usage` (with the chat list after a reply, or on an error) replaces it with the server's count. A key none of the user's plans declares is unlimited (billing would read it as 0). Messages are counted from stored user messages since the 1st; images from files in `ai-chat/images/{user}/{Y-m}` on the public disk.
 
 ## Gotchas
 
@@ -66,6 +68,9 @@ Each demo is a file, `resources/demos/<name>.json`: `description`, `messages` (a
 - Titles need a queue worker; restart it after changing the job.
 - Every button inside the message form other than Send needs `type="button"`: the default is submit, which sent the text and stopped dictation.
 - The page body must not remount when a new chat moves onto its URL: core's `PageTransition` is keyed on the page component, not the URL.
+- A reka tooltip never wraps a menu trigger (the chat's `…`): poppers find their root by inject, so the menu would anchor nowhere and open off-screen. The tooltip's trigger goes inside the button.
+- The message box is opaque in dark mode too (`InputGroup`'s own `dark:bg-input/30` is see-through): a top bar runs under its edge.
+- A vue-stream-markdown node renderer (`ChatCodeBlock`) sets `inheritAttrs: false`: the library passes it `parentNode`, `markdownParser` and more, which would land on its root element, and `parentNode` warns on every streamed chunk.
 - `AiChatSettings` properties carry no `@var` array shapes: spatie/laravel-settings parses them for casts.
 
 ## Testing

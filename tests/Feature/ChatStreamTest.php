@@ -274,8 +274,8 @@ class ChatStreamTest extends TestCase
         $this->actingAs($user)
             ->get(route('ai-chat.index'))
             ->assertInertia(fn ($page) => $page
-                ->has('chat.sessions', 1)
-                ->where('chat.sessions.0.title', 'Mine')
+                ->has('chat.sessions.data', 1)
+                ->where('chat.sessions.data.0.title', 'Mine')
             );
     }
 
@@ -289,7 +289,7 @@ class ChatStreamTest extends TestCase
 
         $this->actingAs($user)
             ->get('/some-app-page')
-            ->assertInertia(fn ($page) => $page->where('chat.sessions.0.title', 'Mine'));
+            ->assertInertia(fn ($page) => $page->where('chat.sessions.data.0.title', 'Mine'));
     }
 
     /**

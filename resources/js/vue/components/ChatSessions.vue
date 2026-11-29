@@ -21,15 +21,18 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
 import IconChevronRight from '~icons/heroicons/chevron-right';
 import IconHistory from '~icons/heroicons/clock';
 import IconMore from '~icons/heroicons/ellipsis-horizontal';
 import IconRename from '~icons/heroicons/pencil';
+import IconPin from '~icons/lucide/pin';
+import IconUnpin from '~icons/lucide/pin-off';
 import IconNewChat from '~icons/heroicons/pencil-square';
 import IconDelete from '~icons/heroicons/trash';
-import { groupSessions, type Session } from '../../lib/sessions';
+import { groupSessions, type Session, type SessionList } from '../../lib/sessions';
 
 /**
  * New chat and the user's chats, in the app sidebar (core's
@@ -38,7 +41,8 @@ import { groupSessions, type Session } from '../../lib/sessions';
 const page = usePage();
 const { toggleSidebar } = useSidebar();
 
-const sessions = computed(() => (page.props.chat as { sessions?: Session[] } | undefined)?.sessions ?? []);
+const list = computed(() => (page.props.chat as { sessions?: SessionList } | undefined)?.sessions);
+const sessions = computed(() => list.value?.data ?? []);
 const groups = computed(() => groupSessions(sessions.value));
 
 // From the URL, so the highlight is right on every page the sidebar renders on.
@@ -62,6 +66,31 @@ function saveRename(session: Session): void {
     if (title && title !== session.title) {
         router.patch(route('ai-chat.update', session.id), { title }, { only: ['chat'], preserveScroll: true, preserveState: true });
     }
+}
+
+function togglePin(session: Session): void {
+    router.patch(
+        route('ai-chat.update', session.id),
+        { pinned: !session.pinned_at },
+        { only: ['chat'], preserveScroll: true, preserveState: true },
+    );
+}
+
+// The server lists a page more from now on, so every later reload keeps them.
+const loadingMore = ref(false);
+
+function showMore(): void {
+    router.post(
+        route('ai-chat.sessions.more'),
+        {},
+        {
+            only: ['chat'],
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (loadingMore.value = true),
+            onFinish: () => (loadingMore.value = false),
+        },
+    );
 }
 
 const deleting = ref<Session | null>(null);
@@ -132,16 +161,28 @@ function confirmDelete(): void {
                                     </Link>
                                 </SidebarMenuButton>
                                 <DropdownMenu>
+                                    <!-- The tooltip's trigger fills the button rather than wrapping it: reka's poppers
+                                         find their root by inject, so a menu trigger inside a tooltip anchors the
+                                         tooltip and the menu opens off-screen. -->
                                     <DropdownMenuTrigger as-child>
                                         <SidebarMenuAction
                                             show-on-hover
-                                            :aria-label="$t('Chat options')"
+                                            :aria-label="$t('More')"
                                             :data-testid="`chat-options-${session.id}`"
                                         >
-                                            <IconMore />
+                                            <Tooltip>
+                                                <TooltipTrigger as-child>
+                                                    <span class="flex size-full items-center justify-center"><IconMore /></span>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="right">{{ $t('More') }}</TooltipContent>
+                                            </Tooltip>
                                         </SidebarMenuAction>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent side="right" align="start">
+                                        <DropdownMenuItem data-testid="chat-pin" @select="togglePin(session)">
+                                            <component :is="session.pinned_at ? IconUnpin : IconPin" />
+                                            {{ session.pinned_at ? $t('Unpin') : $t('Pin') }}
+                                        </DropdownMenuItem>
                                         <DropdownMenuItem data-testid="chat-rename" @select="startRename(session)">
                                             <IconRename />
                                             {{ $t('Rename') }}
@@ -156,6 +197,19 @@ function confirmDelete(): void {
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </SidebarGroupContent>
+
+                <SidebarMenu v-if="list?.has_more">
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            class="text-sidebar-foreground/70"
+                            :disabled="loadingMore"
+                            data-testid="chat-sessions-more"
+                            @click="showMore"
+                        >
+                            <span>{{ $t('Show more') }}</span>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
             </CollapsibleContent>
         </SidebarGroup>
     </Collapsible>

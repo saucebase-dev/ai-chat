@@ -3,9 +3,11 @@
 namespace Modules\AiChat\Http\Controllers;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -16,6 +18,7 @@ use Laravel\Ai\Models\ConversationMessage;
 use Modules\AiChat\Ai\ChatAgent;
 use Modules\AiChat\Ai\Tools\GenerateImage;
 use Modules\AiChat\Jobs\GenerateConversationTitle;
+use Modules\AiChat\Sessions;
 use Modules\AiChat\Settings\AiChatSettings;
 use Modules\AiChat\Usage;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -24,14 +27,19 @@ use Throwable;
 
 class AiChatController
 {
+    /** Messages a chat opens with, and each "older" page after that. */
+    public const int MESSAGES_PER_PAGE = 50;
+
     /**
      * Show a blank chat. No row exists until the first message is sent.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
         return Inertia::render('AiChat::Index', [
             'conversationId' => null,
             'initialMessages' => [],
+            'hasOlder' => false,
+            'usage' => fn () => $this->usageProps($request->user()),
             ...$this->modelProps(),
         ]);
     }
@@ -43,26 +51,47 @@ class AiChatController
     {
         $owned = $this->ownedConversation($request, $conversation);
 
+        ['messages' => $messages, 'has_older' => $hasOlder] = $this->transcript($owned);
+
         return Inertia::render('AiChat::Index', [
             'conversationId' => $owned->id,
-            'initialMessages' => $this->transcript($owned),
+            'initialMessages' => $messages,
+            'hasOlder' => $hasOlder,
+            'usage' => fn () => $this->usageProps($request->user()),
             ...$this->modelProps(),
         ]);
     }
 
     /**
-     * The conversation as the page's UI messages: each turn's text, plus the
-     * images generate_image made, so a reopened chat still shows them.
-     * Ordered by id: laravel/ai keys messages with time-ordered UUIDv7.
-     *
-     * @return list<array{id: string, role: string, parts: list<array<string, mixed>>}>
+     * The messages before another one, for the page's "older" loads as the reader scrolls up.
      */
-    protected function transcript(Conversation $conversation): array
+    public function history(Request $request, string $conversation): JsonResponse
     {
-        return $conversation->messages()
+        $owned = $this->ownedConversation($request, $conversation);
+        $validated = $request->validate(['before' => ['nullable', 'string', 'max:36']]);
+
+        return response()->json($this->transcript($owned, $validated['before'] ?? null));
+    }
+
+    /**
+     * A page of the conversation as the page's UI messages, oldest first: each turn's
+     * text, plus the images generate_image made, so a reopened chat still shows them.
+     * The newest page, or the one before the message `$before`. Ordered by id:
+     * laravel/ai keys messages with time-ordered UUIDv7.
+     *
+     * @return array{messages: list<array{id: string, role: string, parts: list<array<string, mixed>>}>, has_older: bool}
+     */
+    protected function transcript(Conversation $conversation, ?string $before = null): array
+    {
+        // One more than a page, to tell whether there are older ones.
+        $rows = $conversation->messages()
             ->whereIn('role', ['user', 'assistant'])
-            ->orderBy('id')
-            ->get(['id', 'role', 'content', 'tool_results'])
+            ->when($before, fn ($query) => $query->where('id', '<', $before))
+            ->orderByDesc('id')
+            ->limit(self::MESSAGES_PER_PAGE + 1)
+            ->get(['id', 'role', 'content', 'tool_results']);
+
+        $messages = $rows->take(self::MESSAGES_PER_PAGE)->reverse()
             ->map(function (ConversationMessage $message): array {
                 // Cast to an array by the model; decoded here too in case a store keeps raw JSON.
                 $results = $message->getAttribute('tool_results');
@@ -84,10 +113,30 @@ class AiChatController
                     'parts' => [...$images->values()->all(), ...($text === '' ? [] : [['type' => 'text', 'text' => $text]])],
                 ];
             })
-            // A failed reply leaves an assistant row with nothing to show.
+            // A failed reply leaves an assistant row with nothing to show. The next page
+            // starts before the first message shown, so it skips nothing.
             ->reject(fn (array $message): bool => $message['parts'] === [])
             ->values()
             ->all();
+
+        return ['messages' => $messages, 'has_older' => $rows->count() > self::MESSAGES_PER_PAGE];
+    }
+
+    /**
+     * This month's messages against the plan's limit, for the counter under the box.
+     * None without a limit; the upgrade link only when billing is installed.
+     *
+     * @return array{used: int, limit: int, upgrade_url: ?string}|null
+     */
+    protected function usageProps(Model $user): ?array
+    {
+        $limit = Usage::limit($user, Usage::MESSAGES);
+
+        return $limit === null ? null : [
+            'used' => Usage::messagesThisMonth($user),
+            'limit' => $limit,
+            'upgrade_url' => Route::has('billing.plans') ? route('billing.plans') : null,
+        ];
     }
 
     /**
@@ -196,15 +245,31 @@ class AiChatController
     }
 
     /**
-     * Rename a chat. Not activity: the list keeps its order.
+     * Show the next page of older chats in the sidebar, from now on in this session.
+     */
+    public function more(): RedirectResponse
+    {
+        Sessions::showMore();
+
+        return back();
+    }
+
+    /**
+     * Rename or pin a chat. Not activity: the list keeps its order.
      */
     public function update(Request $request, string $conversation): RedirectResponse
     {
         $owned = $this->ownedConversation($request, $conversation);
-        $validated = $request->validate(['title' => ['required', 'string', 'max:100']]);
+        $validated = $request->validate([
+            'title' => ['required_without:pinned', 'string', 'max:100'],
+            'pinned' => ['sometimes', 'boolean'],
+        ]);
 
         $owned->timestamps = false;
-        $owned->update(['title' => $validated['title'], 'renamed_at' => now()]);
+        $owned->update([
+            ...isset($validated['title']) ? ['title' => $validated['title'], 'renamed_at' => now()] : [],
+            ...isset($validated['pinned']) ? ['pinned_at' => $validated['pinned'] ? now() : null] : [],
+        ]);
 
         return back();
     }

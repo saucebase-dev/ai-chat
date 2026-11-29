@@ -52,6 +52,30 @@ class UsageLimitsTest extends TestCase
         return $response;
     }
 
+    public function test_the_chat_page_shows_messages_used_against_the_plan_limit(): void
+    {
+        $this->withoutVite();
+        $this->freePlanWithLimits(['ai_chat_messages' => 50]);
+        $user = User::factory()->create();
+        $this->send($user)->assertOk();
+        $this->send($user)->assertOk();
+
+        $this->actingAs($user)->get(route('ai-chat.index'))->assertInertia(fn ($page) => $page
+            ->where('usage.used', 2)
+            ->where('usage.limit', 50)
+            ->where('usage.upgrade_url', route('billing.plans'))
+        );
+    }
+
+    public function test_the_chat_page_shows_no_usage_without_a_limit(): void
+    {
+        $this->withoutVite();
+        $this->freePlanWithLimits(['seats' => 3]);
+
+        $this->actingAs(User::factory()->create())->get(route('ai-chat.index'))
+            ->assertInertia(fn ($page) => $page->where('usage', null));
+    }
+
     public function test_without_a_limit_on_any_plan_messages_are_unlimited(): void
     {
         $user = User::factory()->create();

@@ -7,15 +7,18 @@ import IconSend from '~icons/heroicons/arrow-up';
 import IconStop from '~icons/heroicons/stop';
 import IconStopSolid from '~icons/heroicons/stop-solid';
 import { useDictation } from '../composables/useDictation';
+import { type Usage, usageState } from '../../lib/usage';
 
 /**
  * The message box: text, the model picker, voice input where the browser can
- * listen (the Web Speech API; not Firefox), and send or stop.
+ * listen (the Web Speech API; not Firefox), send or stop. The `top` slot holds
+ * a ChatInputBar above it (the page puts the month's usage there).
  */
 const props = defineProps<{
     /** The models the admin offers. Fewer than two: no picker. */
     models: { label: string; model: string }[];
     busy?: boolean;
+    usage?: Usage | null;
 }>();
 
 const text = defineModel<string>({ required: true });
@@ -25,7 +28,9 @@ const emit = defineEmits<{ send: []; stop: [] }>();
 
 const dictation = useDictation(text);
 
-const canSend = computed(() => text.value.trim() !== '' && !props.busy);
+const usage = computed(() => usageState(props.usage ?? null));
+// At the limit the server would refuse it: the text stays in the box instead.
+const canSend = computed(() => text.value.trim() !== '' && !props.busy && usage.value !== 'reached');
 
 function send(): void {
     dictation.stop();
@@ -49,7 +54,9 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
     <form ref="form" @submit.prevent="send">
-        <InputGroup class="bg-background rounded-2xl shadow-xs">
+        <slot name="top" />
+        <!-- Opaque in dark mode too (the input's own bg-input/30 is see-through): a top bar runs under it. -->
+        <InputGroup class="bg-background rounded-2xl shadow-xs dark:bg-[color-mix(in_oklab,var(--input)_30%,var(--background))]">
             <InputGroupTextarea
                 v-model="text"
                 :placeholder="dictation.listening.value ? $t('Listening…') : $t('Message the assistant')"
@@ -79,11 +86,13 @@ function onKeydown(event: KeyboardEvent): void {
                     </SelectContent>
                 </Select>
 
+                <span class="flex-1" />
+
                 <InputGroupButton
                     v-if="dictation.supported"
                     type="button"
                     size="icon-sm"
-                    class="ml-auto rounded-full"
+                    class="rounded-full"
                     :class="{
                         // Stays red on hover: it is recording. The pulse already animates opacity.
                         'bg-destructive hover:bg-destructive dark:hover:bg-destructive animate-pulse text-white hover:text-white':
@@ -104,7 +113,6 @@ function onKeydown(event: KeyboardEvent): void {
                     size="icon-sm"
                     variant="secondary"
                     class="rounded-full"
-                    :class="{ 'ml-auto': !dictation.supported }"
                     :aria-label="$t('Stop')"
                     data-testid="chat-stop"
                     @click="$emit('stop')"
@@ -117,7 +125,6 @@ function onKeydown(event: KeyboardEvent): void {
                     size="icon-sm"
                     variant="default"
                     class="rounded-full"
-                    :class="{ 'ml-auto': !dictation.supported }"
                     :aria-label="$t('Send')"
                     :disabled="!canSend"
                     data-testid="chat-send"
