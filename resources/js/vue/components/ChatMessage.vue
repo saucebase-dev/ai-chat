@@ -2,7 +2,7 @@
 import type { UIMessage } from 'ai';
 import { computed } from 'vue';
 import IconRetry from '~icons/heroicons/arrow-path';
-import { imagesIn, sourcesIn, stepsIn } from '../../lib/tools';
+import { imagesIn, showsNothing, sourcesIn, stepsIn, type Step } from '../../lib/tools';
 import ChatImage from './ChatImage.vue';
 import ChatMarkdown from './ChatMarkdown.vue';
 import ChatSources from './ChatSources.vue';
@@ -34,6 +34,9 @@ const text = computed(() =>
 const images = computed(() => imagesIn(props.message.parts as Parts));
 const steps = computed(() => stepsIn(props.message.parts as Parts));
 const sources = computed(() => sourcesIn(props.message.parts as Parts));
+
+// Before the first words: the same line the reasoning will take over, so nothing moves.
+const waiting: Step[] = [{ kind: 'reasoning', text: '', streaming: true }];
 </script>
 
 <template>
@@ -44,7 +47,8 @@ const sources = computed(() => sourcesIn(props.message.parts as Parts));
     </Message>
     <Message v-else class="group/reply" data-testid="chat-message-assistant">
         <MessageContent>
-            <ChatSteps :steps="steps" :streaming="streaming" />
+            <ChatSteps v-if="streaming && showsNothing(message.parts)" :steps="waiting" streaming />
+            <ChatSteps v-else :steps="steps" :streaming="streaming" />
             <ChatImage v-for="image in images" :key="image.url" :image="image" />
             <ChatMarkdown v-if="text" :content="text" />
             <ChatSources :sources="sources" />

@@ -23,7 +23,6 @@ import {
 } from '../components/ui/message-scroller';
 import { chatTools } from '../../lib/chatTools';
 import { csrfToken } from '../../lib/http';
-import { waitingForReply } from '../../lib/tools';
 import type { SessionList } from '../../lib/sessions';
 import type { Usage } from '../../lib/usage';
 import { registerWebMcpTools } from '../../lib/webmcp';
@@ -382,6 +381,12 @@ onBeforeUnmount(() => {
                                     :key="message.id"
                                     :message-id="message.id"
                                     :scroll-anchor="message.role === 'user'"
+                                    :class="{
+                                        // While a turn arrives, its two messages lay out at once: under `auto` a new one is sized
+                                        // at its 10rem estimate for a frame, and what follows jumps. Only then: it upsets the
+                                        // scroller's position on a prepend of older messages.
+                                        '[content-visibility:visible]': busy && index >= chat.messages.length - 2,
+                                    }"
                                 >
                                     <ChatMessage
                                         :message="message"
@@ -391,9 +396,13 @@ onBeforeUnmount(() => {
                                     />
                                 </MessageScrollerItem>
 
-                                <p v-if="waitingForReply(chat.status, chat.messages)" class="text-muted-foreground shimmer text-sm">
-                                    {{ $t('Thinking…') }}
-                                </p>
+                                <!-- Sent, and the reply hasn't started: an empty reply shows the waiting line it will keep. -->
+                                <ChatMessage
+                                    v-if="busy && chat.messages.at(-1)?.role === 'user'"
+                                    :message="{ id: 'pending', role: 'assistant', parts: [] }"
+                                    streaming
+                                    data-testid="chat-pending"
+                                />
 
                                 <div
                                     v-if="chat.status === 'error'"

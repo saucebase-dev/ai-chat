@@ -39,6 +39,7 @@ Provider-hosted tools (`WebSearch`) stream no parts: the steps list never shows 
 - laravel/ai stores the turn only after the stream completes. So the stream sets `ignore_user_abort(true)` (Stop would otherwise end PHP before storing; the reply finishes and is kept) and `set_time_limit(300)` (the default 30 s cuts long replies).
 - `regenerate: true` (Ask again, Try again) deletes the previous turn after the new one is stored, only when its question matches: a failed reply stores nothing, so the turn before it stays.
 - A chat opens on its newest 50 messages (`AiChatController::MESSAGES_PER_PAGE`, `hasOlder`). Older pages come from `GET chat/{id}/history?before=<message id>` when the marker above the messages scrolls into view, and go before the ones shown. The marker sits outside `MessageScrollerContent`: the scroller treats each of its children as a message, and keeps the view in place on a prepend by its first one.
+- Steps follow shadcn-vue's Reasoning (built on `trace`): a thought is a plain "Thinking…" line until its first words, open while they stream, closed once done; a click overrides. Until a reply shows anything, `ChatMessage` renders that same line (`showsNothing()`), and before the reply exists the page renders an empty `ChatMessage` in its place: the line never moves when the thought takes over.
 - The page reloads `initialMessages` on back/forward (Inertia's `navigate` event, type `history`): history keeps each page's first props.
 
 ## Test mode
@@ -69,6 +70,7 @@ Each demo is a file, `resources/demos/<name>.json`: `description`, `messages` (a
 - Every button inside the message form other than Send needs `type="button"`: the default is submit, which sent the text and stopped dictation.
 - The page body must not remount when a new chat moves onto its URL: core's `PageTransition` is keyed on the page component, not the URL.
 - A reka tooltip never wraps a menu trigger (the chat's `…`): poppers find their root by inject, so the menu would anchor nowhere and open off-screen. The tooltip's trigger goes inside the button.
+- While a reply arrives, its two messages get `[content-visibility:visible]`: under `auto` a new one is sized at its 10rem estimate for a frame and what follows jumps. Only while busy: it upsets the scroller's position on a prepend of older messages.
 - The message box is opaque in dark mode too (`InputGroup`'s own `dark:bg-input/30` is see-through): a top bar runs under its edge.
 - A vue-stream-markdown node renderer (`ChatCodeBlock`) sets `inheritAttrs: false`: the library passes it `parentNode`, `markdownParser` and more, which would land on its root element, and `parentNode` warns on every streamed chunk.
 - `AiChatSettings` properties carry no `@var` array shapes: spatie/laravel-settings parses them for casts.

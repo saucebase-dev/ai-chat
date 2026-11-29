@@ -135,15 +135,9 @@ function hostOf(url: string): string {
 }
 
 /**
- * Sent, and the reply shows nothing yet: the stream opens with an empty step and
- * empty parts before the first words, so the request status alone would blink the placeholder.
+ * A reply with nothing to show yet: the stream opens with an empty step and empty
+ * parts before the first words, and text and reasoning show nothing until then.
  */
-export function waitingForReply(status: string, messages: { role: string; parts: { type: string; text?: string }[] }[]): boolean {
-    const reply = messages.at(-1);
-    // Text and reasoning show nothing until their first words arrive.
-    const shown =
-        reply?.role === 'assistant' &&
-        reply.parts.some((part) => part.type !== 'step-start' && (part.text === undefined || part.text.trim() !== ''));
-
-    return status === 'submitted' || (status === 'streaming' && !shown);
+export function showsNothing(parts: { type: string; text?: string }[]): boolean {
+    return !parts.some((part) => part.type !== 'step-start' && (part.text === undefined || part.text.trim() !== ''));
 }

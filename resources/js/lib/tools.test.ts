@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import sources from '../../demos/sources.json';
 import steps from '../../demos/steps.json';
 import toolError from '../../demos/tool_error.json';
-import { imagesIn, sourcesIn, stepsIn, toolLabel, waitingForReply } from './tools';
+import { imagesIn, showsNothing, sourcesIn, stepsIn, toolLabel } from './tools';
 
 /** A demo's reply: the parts of its last assistant message. */
 const reply = (demo: { messages: { role: string; parts: { type: string }[] }[] }) =>
@@ -130,37 +130,17 @@ describe('sourcesIn', () => {
     });
 });
 
-describe('waitingForReply', () => {
-    const user = { role: 'user', parts: [{ type: 'text', text: 'Hi' }] };
-
-    it('waits from the send until the reply shows something', () => {
-        expect(waitingForReply('submitted', [user])).toBe(true);
-        expect(waitingForReply('streaming', [user])).toBe(true);
-        expect(waitingForReply('streaming', [user, { role: 'assistant', parts: [] }])).toBe(true);
-        expect(waitingForReply('streaming', [user, { role: 'assistant', parts: [{ type: 'step-start' }] }])).toBe(true);
-        expect(
-            waitingForReply('streaming', [
-                user,
-                {
-                    role: 'assistant',
-                    parts: [{ type: 'step-start' }, { type: 'reasoning', text: '' }],
-                },
-            ]),
-        ).toBe(true);
-        expect(waitingForReply('streaming', [user, { role: 'assistant', parts: [{ type: 'text', text: ' ' }] }])).toBe(true);
+describe('showsNothing', () => {
+    it('is true until a part has something to show', () => {
+        expect(showsNothing([])).toBe(true);
+        expect(showsNothing([{ type: 'step-start' }])).toBe(true);
+        expect(showsNothing([{ type: 'step-start' }, { type: 'reasoning', text: '' }])).toBe(true);
+        expect(showsNothing([{ type: 'text', text: ' ' }])).toBe(true);
     });
 
-    it('stops once a part shows, or the chat is idle', () => {
-        expect(
-            waitingForReply('streaming', [
-                user,
-                {
-                    role: 'assistant',
-                    parts: [{ type: 'step-start' }, { type: 'reasoning', text: 'Hmm' }],
-                },
-            ]),
-        ).toBe(false);
-        expect(waitingForReply('streaming', [user, { role: 'assistant', parts: [{ type: 'tool-generate_image' }] }])).toBe(false);
-        expect(waitingForReply('ready', [user, { role: 'assistant', parts: [] }])).toBe(false);
+    it('is false once a part shows', () => {
+        expect(showsNothing([{ type: 'step-start' }, { type: 'reasoning', text: 'Hmm' }])).toBe(false);
+        expect(showsNothing([{ type: 'tool-generate_image' }])).toBe(false);
+        expect(showsNothing([{ type: 'text', text: 'Hi' }])).toBe(false);
     });
 });
