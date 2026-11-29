@@ -39,7 +39,7 @@
     },
     "minimum-stability": "stable",
     "require": {
-        "saucebase/core": "^3.1",
+        "saucebase/core": "^3.3",
         "laravel/ai": "^0.11"
     }
 }
