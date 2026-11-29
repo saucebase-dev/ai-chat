@@ -13,7 +13,8 @@ const props = defineProps<{ usage: Usage | null }>();
 
 const state = computed(() => usageState(props.usage));
 const month = () => new Date().toISOString().slice(0, 7);
-const dismissed = useLocalStorage('ai-chat:usage-dismissed', '');
+// Read once mounted, so a server-rendered page hydrates with the bar it was rendered with.
+const dismissed = useLocalStorage('ai-chat:usage-dismissed', '', { initOnMounted: true });
 </script>
 
 <template>

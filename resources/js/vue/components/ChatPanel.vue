@@ -12,7 +12,8 @@ import WebMcpMenuItem from './WebMcpMenuItem.vue';
  * at the foot, beside the app sidebar. A sidebar of its own (a nested provider), so the list's
  * sidebar parts work as in the app's; resizable, its width kept apart from the app sidebar's.
  */
-const stored = useLocalStorage<number | null>('ai-chat:panel-width', null, { serializer: StorageSerializers.object });
+// Read once mounted, so a server-rendered page hydrates with the width it was rendered with.
+const stored = useLocalStorage<number | null>('ai-chat:panel-width', null, { serializer: StorageSerializers.object, initOnMounted: true });
 const width = computed<number | null>({
     get: () => (typeof stored.value === 'number' && Number.isFinite(stored.value) ? clampSidebarWidth(stored.value) : null),
     set: (px) => (stored.value = px),
@@ -35,7 +36,7 @@ const resizing = ref(false);
                 <WebMcpMenuItem />
             </SidebarFooter>
         </Sidebar>
-        <!-- Positioned in this panel, not the window: its edge, and the width from the panel's left. -->
-        <SidebarResizer v-model:width="width" v-model:resizing="resizing" :aria-label="$t('Resize chat list')" class="absolute!" />
+        <!-- contained: on this panel's edge, measured from its left, not fixed to the window. -->
+        <SidebarResizer v-model:width="width" v-model:resizing="resizing" :aria-label="$t('Resize chat list')" contained />
     </SidebarProvider>
 </template>
