@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sidebar, SidebarContent, SidebarProvider } from '@/components/ui/sidebar';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { Chat } from '@ai-sdk/vue';
 import { router, usePage } from '@inertiajs/vue3';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { onKeyStroke, useIntersectionObserver } from '@vueuse/core';
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, useTemplateRef, watch } from 'vue';
+import IconHistory from '~icons/heroicons/clock';
 import IconSparkles from '~icons/heroicons/sparkles';
 import type { Artifact } from '../components/artifact';
 import { openArtifactKey } from '../components/artifact';
 import ChatArtifact from '../components/ChatArtifact.vue';
 import ChatInput from '../components/ChatInput.vue';
 import ChatMessage from '../components/ChatMessage.vue';
+import ChatPanel from '../components/ChatPanel.vue';
+import ChatSessions from '../components/ChatSessions.vue';
 import ChatScrollButton from '../components/ChatScrollButton.vue';
 import ChatUsageBar from '../components/ChatUsageBar.vue';
 import {
@@ -40,6 +45,15 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+
+// Where the chat list lives (`ai-chat.sessions`): here, in ChatPanel, or in the app sidebar.
+const listHere = computed(() => (page.props.chat as { sessions_in?: string } | undefined)?.sessions_in === 'page');
+// The phone's sheet closes once a chat is picked.
+const listOpen = ref(false);
+watch(
+    () => page.url,
+    () => (listOpen.value = false),
+);
 const sessions = computed(() => (page.props.chat as { sessions?: SessionList } | undefined)?.sessions?.data ?? []);
 
 const conversationId = ref(props.conversationId);
@@ -362,9 +376,32 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <AppLayout :title="$t('Chat')" resizable>
+    <!-- With the list on this page (`ai-chat.sessions` = page) the app sidebar steps back to its icons. -->
+    <AppLayout :title="$t('Chat')" :resizable="!listHere" :collapse-sidebar="listHere">
         <div class="flex h-full min-h-0" data-chat-page>
+            <ChatPanel v-if="listHere" class="hidden md:flex" />
             <section class="flex min-w-0 flex-1 flex-col">
+                <!-- On a phone the panel is a sheet. -->
+                <div v-if="listHere" class="flex items-center border-b px-2 py-1 md:hidden">
+                    <Sheet v-model:open="listOpen">
+                        <SheetTrigger as-child>
+                            <Button variant="ghost" size="sm" data-testid="chat-list-open">
+                                <IconHistory />
+                                {{ $t('Chats') }}
+                            </Button>
+                        </SheetTrigger>
+                        <SheetContent side="left" class="w-72 gap-0 p-0">
+                            <SheetTitle class="sr-only">{{ $t('Chats') }}</SheetTitle>
+                            <SidebarProvider class="min-h-0 flex-1">
+                                <Sidebar collapsible="none" class="w-full">
+                                    <SidebarContent>
+                                        <ChatSessions />
+                                    </SidebarContent>
+                                </Sidebar>
+                            </SidebarProvider>
+                        </SheetContent>
+                    </Sheet>
+                </div>
                 <!-- Opens at the end, and a new question goes there (ChatScrollButton); nothing else moves the view.
                      No anchors: holding the question at the top took a spacer under the messages, a blank screen
                      that, shrinking, pulled the view about. No auto-scroll: chasing the reply moved the text away. -->

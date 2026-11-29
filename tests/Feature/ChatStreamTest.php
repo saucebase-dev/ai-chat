@@ -279,8 +279,9 @@ class ChatStreamTest extends TestCase
             );
     }
 
-    public function test_the_session_list_is_shared_on_every_signed_in_page(): void
+    public function test_in_the_app_sidebar_the_session_list_is_shared_on_every_signed_in_page(): void
     {
+        config(['ai-chat.sessions' => 'sidebar']);
         $user = User::factory()->create();
         $this->conversationFor($user, 'Mine');
 

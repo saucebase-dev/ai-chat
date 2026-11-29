@@ -5,6 +5,7 @@ use Modules\AiChat\Http\Controllers\AiChatController;
 
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('chat', [AiChatController::class, 'index'])->name('ai-chat.index');
+    Route::get('chat/sessions/search', [AiChatController::class, 'search'])->name('ai-chat.sessions.search');
     Route::post('chat/sessions/more', [AiChatController::class, 'more'])->name('ai-chat.sessions.more');
     Route::post('chat/messages', [AiChatController::class, 'stream'])->name('ai-chat.stream');
     Route::get('chat/{conversation}/history', [AiChatController::class, 'history'])->name('ai-chat.history');

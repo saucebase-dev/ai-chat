@@ -19,7 +19,7 @@ Paths are relative to `modules/ai-chat/` unless they say otherwise. Commands run
 | Admin | `src/Settings/AiChatSettings.php`, `src/Filament/Pages/AiChatSettings.php`, `src/Filament/Resources/Conversations/` |
 | Jobs | `src/Jobs/GenerateConversationTitle.php` |
 | Test mode | `src/Ai/Demo/` (`Demos`, `DemoProvider`, `DemoGateway`), demos in `resources/demos/*.json` |
-| Page | `resources/js/vue/pages/Index.vue`, `components/ChatMessage.vue`, `ChatSteps.vue`, `ChatSessions.vue` (date groups, rename, delete), `ChatInputBar.vue` (the strip above the box, `ChatInput`'s `top` slot), `ChatUsageBar.vue`, `WebMcpMenuItem.vue` |
+| Page | `resources/js/vue/pages/Index.vue`, `components/ChatMessage.vue`, `ChatSteps.vue`, `ChatSessions.vue` (date groups, search, rename, delete), `ChatPanel.vue` (the list's own sidebar), `ChatScrollButton.vue`, `ChatInputBar.vue` (the strip above the box, `ChatInput`'s `top` slot), `ChatUsageBar.vue`, `WebMcpMenuItem.vue` |
 | Browser lib | `resources/js/lib/tools.ts` (step labels, images), `sessions.ts` (date groups), `dictation.ts`, `chatTools.ts` + `webmcp.ts` (WebMCP) |
 
 ## Adding a tool
@@ -54,6 +54,15 @@ Each demo is a file, `resources/demos/<name>.json`: `description`, `messages` (a
 ## Sessions
 
 `PATCH chat/{id}` renames (sets `renamed_at`, so `GenerateConversationTitle` leaves it alone; `updated_at` untouched) or pins (`pinned: bool` sets or clears `pinned_at`; pinned chats lead the list under Pinned, `groupSessions()`), `DELETE chat/{id}` removes the chat and its messages and returns to the open chat, or to a new one when that was the one deleted. `chat.sessions` is `{data, has_more}`: every pinned chat and the newest 50 others (`Sessions::PER_PAGE`), each with `updated_at` for the date groups. Show more (`POST chat/sessions/more`) raises the count for the rest of the login session, so every reload of the shared list (a message, a rename, another page) returns the same list and nothing is kept in the browser.
+
+## Where the list lives
+
+`ai-chat.sessions` (config, shared as `chat.sessions_in`):
+
+- `page` (default): the app sidebar gets a "Chat" item (`routes/navigation.php`, `active` on every `ai-chat.*` route) and starts collapsed to its icons on the chat (AppLayout's `collapseSidebar`, not saved over the reader's choice). The list, search and WebMCP sit in `ChatPanel`, a nested `SidebarProvider` with a static `Sidebar`, resizable with core's `SidebarResizer` (width in `ai-chat:panel-width`). On phones a "Chats" button opens it in a sheet. `chat.sessions` is shared only on the chat routes; other pages skip the query.
+- `sidebar`: a chat-first app (the chat template sets it at boot). `app.ts` renders the list and WebMCP in the app sidebar slots on every page, with no item and no panel; the app sidebar itself is resizable on the chat.
+
+Search: `GET chat/sessions/search?q=` (`Sessions::search()`), the user's chats by title, newest 20, `LOWER(title) LIKE ? ESCAPE '!'`: case-insensitive on MySQL and Postgres; SQLite's `LOWER()` folds ASCII only, so there "École" and "école" differ. The box replaces the date groups while it has text.
 
 ## WebMCP
 

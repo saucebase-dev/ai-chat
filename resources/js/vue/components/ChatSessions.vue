@@ -15,6 +15,7 @@ import {
     SidebarGroup,
     SidebarGroupContent,
     SidebarGroupLabel,
+    SidebarInput,
     SidebarMenu,
     SidebarMenuAction,
     SidebarMenuButton,
@@ -23,7 +24,8 @@ import {
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, ref } from 'vue';
+import { watchDebounced } from '@vueuse/core';
+import { computed, nextTick, ref, watch } from 'vue';
 import IconChevronRight from '~icons/heroicons/chevron-right';
 import IconHistory from '~icons/heroicons/clock';
 import IconMore from '~icons/heroicons/ellipsis-horizontal';
@@ -35,15 +37,47 @@ import IconDelete from '~icons/heroicons/trash';
 import { groupSessions, type Session, type SessionList } from '../../lib/sessions';
 
 /**
- * New chat and the user's chats, in the app sidebar (core's
- * `dashboard::sidebar.content`), on every signed-in page.
+ * New chat, search and the user's chats: in the app sidebar (core's
+ * `dashboard::sidebar.content`) when `ai-chat.sessions` is `sidebar`, in the chat's
+ * own panel (ChatPanel) when it is `page`.
  */
 const page = usePage();
 const { toggleSidebar } = useSidebar();
 
 const list = computed(() => (page.props.chat as { sessions?: SessionList } | undefined)?.sessions);
 const sessions = computed(() => list.value?.data ?? []);
-const groups = computed(() => groupSessions(sessions.value));
+// Searched on the server, by title: the list holds only the newest chats.
+const query = ref('');
+const found = ref<Session[] | null>(null);
+
+async function search(text: string): Promise<void> {
+    const q = text.trim();
+
+    if (!q) {
+        found.value = null;
+
+        return;
+    }
+
+    try {
+        const response = await fetch(route('ai-chat.sessions.search', { q }), { headers: { Accept: 'application/json' } });
+
+        // A later keystroke may have answered first.
+        if (response.ok && query.value.trim() === q) {
+            found.value = ((await response.json()) as { data: Session[] }).data;
+        }
+    } catch {
+        // Offline: the results stay as they were, and the next keystroke tries again.
+    }
+}
+
+watchDebounced(query, search, { debounce: 250 });
+// A rename, pin or delete reloads the list: the results follow it.
+watch(list, () => found.value !== null && search(query.value));
+
+const groups = computed(() =>
+    found.value === null ? groupSessions(sessions.value) : found.value.length ? [{ label: 'Search results', sessions: found.value }] : [],
+);
 
 // From the URL, so the highlight is right on every page the sidebar renders on.
 const currentId = computed(() => page.url.match(/^\/chat\/([^/?#]+)/)?.[1] ?? null);
@@ -115,6 +149,17 @@ function confirmDelete(): void {
                             <span>{{ $t('New chat') }}</span>
                         </Link>
                     </SidebarMenuButton>
+                </SidebarMenuItem>
+
+                <SidebarMenuItem v-if="sessions.length" class="group-data-[collapsible=icon]:hidden">
+                    <SidebarInput
+                        v-model="query"
+                        type="search"
+                        :placeholder="$t('Search chats')"
+                        :aria-label="$t('Search chats')"
+                        data-testid="chat-search"
+                        @keydown.escape="query = ''"
+                    />
                 </SidebarMenuItem>
 
                 <!-- Collapsed, the list is hidden and this opens the sidebar to it. -->
@@ -198,7 +243,15 @@ function confirmDelete(): void {
                     </SidebarMenu>
                 </SidebarGroupContent>
 
-                <SidebarMenu v-if="list?.has_more">
+                <p
+                    v-if="found !== null && !found.length"
+                    class="text-sidebar-foreground/70 px-2 py-2 text-sm"
+                    data-testid="chat-search-empty"
+                >
+                    {{ $t('No chats found') }}
+                </p>
+
+                <SidebarMenu v-if="found === null && list?.has_more">
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             class="text-sidebar-foreground/70"

@@ -245,6 +245,16 @@ class AiChatController
     }
 
     /**
+     * The user's chats matching the search box, by title.
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['q' => ['required', 'string', 'max:100']]);
+
+        return response()->json(['data' => Sessions::search($request->user(), $validated['q'])]);
+    }
+
+    /**
      * Show the next page of older chats in the sidebar, from now on in this session.
      */
     public function more(): RedirectResponse

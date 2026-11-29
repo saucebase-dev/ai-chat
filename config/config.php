@@ -3,6 +3,13 @@
 return [
 
     /*
+    | Where the chat list lives. `page`: the chat page has its own panel, and the app
+    | sidebar a "Chat" item. `sidebar`: the list sits in the app sidebar on every page,
+    | with no item and no panel (a chat-first app, like the chat template).
+    */
+    'sessions' => 'page',
+
+    /*
     | Answer through the demo provider (replies from resources/demos) instead of
     | a real model, so the chat can be
     | worked on without a provider key or tokens. Refused in production whatever

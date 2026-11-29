@@ -35,6 +35,27 @@ class Sessions
         ];
     }
 
+    public const SEARCH_LIMIT = 20;
+
+    /**
+     * The user's chats whose title holds the text, newest first; `%` and `_` match themselves.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function search(object $user, string $text): array
+    {
+        // `!` escapes: SQLite has no default escape character, and Postgres's LIKE is case-sensitive.
+        // `!` first, so the escapes added after it aren't doubled.
+        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($text, 'UTF-8')).'%';
+
+        return self::owned($user)
+            ->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$like])
+            ->latest('updated_at')
+            ->limit(self::SEARCH_LIMIT)
+            ->get(self::COLUMNS)
+            ->toArray();
+    }
+
     // ponytail: grows a page per click with no ceiling; a user who opens hundreds gets them on every page.
     public static function showMore(): void
     {
