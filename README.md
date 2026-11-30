@@ -49,13 +49,12 @@ It needs [Auth](https://github.com/saucebase-dev/auth) for sign-in. Conversation
 
 ## Configuration
 
-In the admin panel, under **Settings → AI chat** (people with the `manage ai chat` permission, and admins):
+In the admin panel, under **Settings → AI chat** (people with the `manage ai chat` permission, and admins), in four sections:
 
-- **API keys** for each provider, stored encrypted. A key set in `.env` (laravel/ai's `config/ai.php`) works too, and the admin shows which keys come from there.
-- **Models**: the ones users can pick, and the default. Only providers with a key are offered.
-- **Instructions** added to the assistant's own.
-- **WebMCP (beta)**: off by default. On, the chat offers its tools to the visitor's own browser agent, in browsers that support WebMCP (a draft standard).
+- **Models**: each provider with its API key (stored encrypted; a key set in `.env`, laravel/ai's `config/ai.php`, works too) and the models users can pick, and the default model. Only providers with a key are offered. In test mode the page says the demos replace them.
+- **Assistant**: instructions added to the assistant's own.
 - **Images**: the provider, model and quality `generate_image` uses. `.env` can set them too (`AI_CHAT_IMAGE_PROVIDER`, `AI_CHAT_IMAGE_MODEL`, `AI_CHAT_IMAGE_QUALITY`); without either, laravel/ai's default for images.
+- **WebMCP (beta)**: off by default. On, the chat offers its tools to the visitor's own browser agent, in browsers that support WebMCP (a draft standard).
 
 The conversation viewer is under **Chats**.
 

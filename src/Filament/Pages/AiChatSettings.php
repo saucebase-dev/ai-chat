@@ -10,11 +10,13 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Modules\AiChat\Ai\Demo\Demos;
 use Modules\AiChat\Ai\Providers;
 use Modules\AiChat\Settings\AiChatSettings as Settings;
 use Saucebase\Core\Filament\Pages\SettingsPage;
@@ -129,72 +131,105 @@ class AiChatSettings extends SettingsPage
     public function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
-            Repeater::make('providers')
-                ->label(__('Providers'))
-                ->helperText(__('Keys are saved encrypted and never shown again; a key here wins over the one in the server environment. Only models whose provider has a key are offered to users.'))
+            Section::make(__('Models'))
+                ->description(__('The AI providers the chat calls, and the models people pick from. A model is offered once its provider has a key.'))
+                ->icon(Heroicon::OutlinedCpuChip)
                 ->schema([
-                    Grid::make(2)->schema([
-                        Select::make('provider')
-                            ->label(__('Provider'))
-                            ->options(fn (): array => Providers::text())
-                            ->required()
-                            ->distinct()
-                            ->live(),
-                        TextInput::make('key')
-                            ->label(__('API key'))
-                            ->password()
-                            ->autocomplete('new-password')
-                            ->placeholder(fn (Get $get): string => $this->keyPlaceholder($get('provider'))),
-                    ]),
-                    Checkbox::make('forget_key')
-                        ->label(__('Remove saved key'))
-                        ->visible(fn (Get $get): bool => filled(app(Settings::class)->api_keys[$get('provider')] ?? null)),
-                    Repeater::make('models')
-                        ->label(__('Models'))
-                        ->table([
-                            TableColumn::make(__('Label')),
-                            TableColumn::make(__('Model')),
-                        ])
+                    Callout::make(__('Test mode is on'))
+                        ->description(__('The chat offers the demo models instead of these, and calls no provider. Turn AI_CHAT_TEST_MODE off in .env to use them.'))
+                        ->info()
+                        ->visible(fn (): bool => Demos::enabled()),
+                    Repeater::make('providers')
+                        ->hiddenLabel()
+                        ->helperText(__('Keys are stored encrypted and never shown again. A key saved here replaces the one in the server\'s .env.'))
                         ->schema([
-                            TextInput::make('label')->hiddenLabel()->required(),
-                            TextInput::make('model')->hiddenLabel()->required()->placeholder('gpt-5.6-luna'),
+                            Grid::make(2)->schema([
+                                Select::make('provider')
+                                    ->label(__('Provider'))
+                                    ->options(fn (): array => Providers::text())
+                                    ->required()
+                                    ->distinct()
+                                    ->live(),
+                                TextInput::make('key')
+                                    ->label(__('API key'))
+                                    ->password()
+                                    ->autocomplete('new-password')
+                                    ->placeholder(fn (Get $get): string => $this->keyPlaceholder($get('provider'))),
+                            ]),
+                            Checkbox::make('forget_key')
+                                ->label(__('Remove saved key'))
+                                ->visible(fn (Get $get): bool => filled(app(Settings::class)->api_keys[$get('provider')] ?? null)),
+                            Repeater::make('models')
+                                ->label(__('Models'))
+                                ->table([
+                                    TableColumn::make(__('Name in the chat')),
+                                    TableColumn::make(__('Model ID')),
+                                ])
+                                ->schema([
+                                    TextInput::make('label')->hiddenLabel()->required()->placeholder('GPT-5.6 Luna'),
+                                    TextInput::make('model')->hiddenLabel()->required()->placeholder('gpt-5.6-luna'),
+                                ])
+                                ->defaultItems(0)
+                                ->reorderable()
+                                ->addActionLabel(__('Add a model')),
                         ])
+                        ->itemLabel(fn (array $state): ?string => filled($state['provider'] ?? null) ? Providers::label($state['provider']) : null)
+                        ->collapsible()
                         ->defaultItems(0)
-                        ->reorderable()
-                        ->addActionLabel(__('Add a model')),
-                ])
-                ->itemLabel(fn (array $state): ?string => filled($state['provider'] ?? null) ? Providers::label($state['provider']) : null)
-                ->collapsible()
-                ->defaultItems(0)
-                ->addActionLabel(__('Add a provider'))
-                ->live(),
-            Select::make('default_model')
-                ->label(__('Default model'))
-                ->helperText(__('Already selected in the chat\'s model picker on every new chat, and used when no model is chosen. If its provider has no key, the first offered model is used instead.'))
-                // Grouped by provider, as the picker above.
-                ->options(fn (Get $get): array => collect($get('providers') ?? [])
-                    ->filter(fn ($group) => filled($group['provider'] ?? null))
-                    ->mapWithKeys(fn ($group) => [Providers::label($group['provider']) => collect($group['models'] ?? [])
-                        ->filter(fn ($row) => filled($row['model'] ?? null))
-                        ->mapWithKeys(fn ($row) => [$row['model'] => $row['label'] ?: $row['model']])
-                        ->all()])
-                    ->filter()
-                    ->all()),
-            Textarea::make('instructions')
-                ->label(__('Instructions'))
-                ->helperText(__('Added to the assistant\'s own instructions: what your product is, the tone to take, what to stay away from.'))
-                ->rows(5),
-            Toggle::make('webmcp_enabled')
-                ->label(__('WebMCP (beta)'))
-                ->helperText(__('Offers the chat\'s tools to the visitor\'s own browser agent (ask, read and switch chats), in browsers that support WebMCP. The standard is still a draft.')),
+                        ->addActionLabel(__('Add a provider'))
+                        ->live(),
+                    Select::make('default_model')
+                        ->label(__('Default model'))
+                        ->helperText(__('Selected when a chat starts. If its provider has no key, the first offered model is used.'))
+                        ->placeholder(fn (Get $get): string => $this->modelOptions($get) === [] ? __('Add a model above first') : __('The first offered model'))
+                        // Grouped by provider, as the picker above.
+                        ->options(fn (Get $get): array => $this->modelOptions($get)),
+                ]),
+
+            Section::make(__('Assistant'))
+                ->description(__('What the assistant should know about your product, and how it should answer.'))
+                ->icon(Heroicon::OutlinedSparkles)
+                ->schema([
+                    Textarea::make('instructions')
+                        ->label(__('Instructions'))
+                        ->helperText(__('Added to the assistant\'s built-in instructions.'))
+                        ->placeholder(__('Example: You help customers of Acme, a project management tool. Answer briefly and in a friendly tone. Never discuss pricing; point people to the sales team.'))
+                        ->rows(5),
+                ]),
+
             Section::make(__('Images'))
-                ->description(__('Where generate_image sends its prompts. Blank: the AI_CHAT_IMAGE_* settings in .env, then laravel/ai\'s default.'))
+                ->description(__('Which model draws the pictures the assistant creates. Leave blank to use the defaults from the server\'s .env.'))
+                ->icon(Heroicon::OutlinedPhoto)
                 ->schema([
                     Select::make('image_provider')->label(__('Provider'))->options(fn (): array => Providers::images()),
-                    TextInput::make('image_model')->label(__('Model'))->placeholder('gpt-image-2'),
+                    TextInput::make('image_model')->label(__('Model ID'))->placeholder('gpt-image-2'),
                     Select::make('image_quality')->label(__('Quality'))->options(['low' => __('Low'), 'medium' => __('Medium'), 'high' => __('High')]),
                 ])
                 ->columns(3),
+
+            Section::make(__('WebMCP (beta)'))
+                ->description(__('Lets a visitor\'s own AI agent in their browser use the chat: ask it, read and switch chats. Only in browsers that support WebMCP, a draft standard.'))
+                ->icon(Heroicon::OutlinedBeaker)
+                ->schema([
+                    Toggle::make('webmcp_enabled')->label(__('Offer the chat to browser agents')),
+                ]),
         ]);
+    }
+
+    /**
+     * The default model's choices: each provider's models, grouped by provider.
+     *
+     * @return array<string, array<string, string>>
+     */
+    protected function modelOptions(Get $get): array
+    {
+        return collect($get('providers') ?? [])
+            ->filter(fn ($group) => filled($group['provider'] ?? null))
+            ->mapWithKeys(fn ($group) => [Providers::label($group['provider']) => collect($group['models'] ?? [])
+                ->filter(fn ($row) => filled($row['model'] ?? null))
+                ->mapWithKeys(fn ($row) => [$row['model'] => $row['label'] ?: $row['model']])
+                ->all()])
+            ->filter()
+            ->all();
     }
 }
