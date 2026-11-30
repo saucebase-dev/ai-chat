@@ -91,4 +91,7 @@ Search: `GET chat/sessions/search?q=` (`Sessions::search()`), the user's chats b
 ```bash
 php artisan test --compact modules/ai-chat/tests   # PHPUnit
 npx vitest run modules/ai-chat                     # lib unit tests
+npx playwright test modules/ai-chat/tests/e2e --project="@ai-chat*"   # E2E
 ```
+
+E2E specs turn test mode on per test (`laravel.config('ai-chat.test_mode', true)` in `beforeEach`, as themes does), so no key is needed in CI or locally.
