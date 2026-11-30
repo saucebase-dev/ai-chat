@@ -3,7 +3,7 @@
   "description": "AI chat with streaming replies, web search, image generation, account-aware tools, plan usage limits and WebMCP.",
   "type": "saucebase-module",
   "license": "proprietary",
-  "version": "v0.1.1",
+  "version": "v0.2.0",
   "authors": [
     {
       "name": "Saucebase",
