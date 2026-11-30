@@ -101,6 +101,23 @@ class AdminTest extends TestCase
             ->assertSessionHasErrors('model');
     }
 
+    public function test_the_settings_page_groups_its_settings(): void
+    {
+        $this->actingAs($this->manager());
+
+        Livewire::test(SettingsPage::class)
+            ->assertSeeInOrder(['Models', 'Assistant', 'Images', 'WebMCP'])
+            ->assertDontSee('Test mode is on');
+    }
+
+    public function test_the_settings_page_says_when_test_mode_offers_the_demos_instead(): void
+    {
+        config(['ai-chat.test_mode' => true]);
+        $this->actingAs($this->manager());
+
+        Livewire::test(SettingsPage::class)->assertSee('Test mode is on');
+    }
+
     public function test_managers_can_save_the_settings(): void
     {
         $this->actingAs($this->manager());

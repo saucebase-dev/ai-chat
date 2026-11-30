@@ -40,6 +40,7 @@ class AiChatController
             'initialMessages' => [],
             'hasOlder' => false,
             'usage' => fn () => $this->usageProps($request->user()),
+            'webmcp' => fn (): bool => app(AiChatSettings::class)->webmcp_enabled,
             ...$this->modelProps(),
         ]);
     }
@@ -58,6 +59,7 @@ class AiChatController
             'initialMessages' => $messages,
             'hasOlder' => $hasOlder,
             'usage' => fn () => $this->usageProps($request->user()),
+            'webmcp' => fn (): bool => app(AiChatSettings::class)->webmcp_enabled,
             ...$this->modelProps(),
         ]);
     }

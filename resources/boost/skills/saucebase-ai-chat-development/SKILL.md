@@ -19,8 +19,8 @@ Paths are relative to `modules/ai-chat/` unless they say otherwise. Commands run
 | Admin | `src/Settings/AiChatSettings.php`, `src/Filament/Pages/AiChatSettings.php`, `src/Filament/Resources/Conversations/` |
 | Jobs | `src/Jobs/GenerateConversationTitle.php` |
 | Test mode | `src/Ai/Demo/` (`Demos`, `DemoProvider`, `DemoGateway`), demos in `resources/demos/*.json` |
-| Page | `resources/js/vue/pages/Index.vue`, `components/ChatMessage.vue`, `ChatSteps.vue`, `ChatSessions.vue` (date groups, search, rename, delete), `ChatPanel.vue` (the list's own sidebar), `ChatScrollButton.vue`, `ChatInputBar.vue` (the strip above the box, `ChatInput`'s `top` slot), `ChatUsageBar.vue`, `WebMcpMenuItem.vue` |
-| Browser lib | `resources/js/lib/tools.ts` (step labels, images), `sessions.ts` (date groups), `dictation.ts`, `chatTools.ts` + `webmcp.ts` (WebMCP) |
+| Page | Vue and React mirror each other, same names and test ids: `resources/js/{vue,react}/pages/Index`, `components/ChatMessage.vue`, `ChatSteps.vue`, `ChatSessions.vue` (date groups, search, rename, delete), `ChatPanel.vue` (the list's own sidebar), `ChatScrollButton.vue`, `ChatInputBar.vue` (the strip above the box, `ChatInput`'s `top` slot), `ChatUsageBar.vue`, `WebMcpMenuItem.vue` |
+| Browser lib | `resources/js/lib/tools.ts` (step labels, images), `sessions.ts` (date groups), `dictation.ts`, `chatTools.ts` + `webmcp.ts` (WebMCP). Plain TypeScript, shared by both stacks: no `vue` or `react` imports here |
 
 ## Adding a tool
 
@@ -66,7 +66,7 @@ Search: `GET chat/sessions/search?q=` (`Sessions::search()`), the user's chats b
 
 ## WebMCP
 
-`Index.vue` registers its tools with `registerWebMcpTools()`; `offeredTools` lists them for the sidebar's WebMCP panel (`dashboard::sidebar.end`), also in browsers without WebMCP, where it shows the steps to turn it on.
+Beta: off until an admin turns it on (`AiChatSettings::$webmcp_enabled`, the page's `webmcp` prop). The page then registers its tools with `registerWebMcpTools()`; `offeredTools()` lists them (`onOfferedToolsChange()` to follow: React's `useSyncExternalStore`, a ref in Vue) for the sidebar's WebMCP panel (`dashboard::sidebar.end`), also in browsers without WebMCP, where it shows the steps to turn it on.
 
 ## Limits
 
@@ -83,6 +83,12 @@ Search: `GET chat/sessions/search?q=` (`Sessions::search()`), the user's chats b
 - `ui/message-scroller/useMessageScroller.ts` is patched (`markHandled`): anchors already in a loaded transcript or a prepended page count as handled. Upstream, the first swap that kept the child count took the transcript's first question for a new one and scrolled to the top. Keep the patch when updating the component.
 - Messages are `content-visibility: auto`, sized at a 10rem estimate until laid out. A message arriving in the session starts `visible` and joins them two frames later (`settled` in `Index.vue`), once the browser has its real size: at the estimate, the scroller placed a new question 118px off and the view dropped, then jumped back when the reply ended. Loaded messages (the page's, older pages) are settled from the start.
 - The message box is opaque in dark mode too (`InputGroup`'s own `dark:bg-input/30` is see-through): a top bar runs under its edge.
+- React renders Markdown with Streamdown, whose own elements carry Tailwind classes from its dist files, which the app doesn't scan (`@source` covers modules, not `node_modules`). `ChatMarkdown.tsx` gives every element it uses its own classes, vue-stream-markdown's values so replies match Vue, and drops Streamdown's `node` prop (`domProps()`), which would land in the HTML; `inlineCode` set makes `code` receive fenced blocks only (Streamdown's `pre` marks them, so leave `pre` alone). Vue's tables have a copy/download/fullscreen bar; React's have none yet.
+- React's `ChatScrollButton` scrolls to the end when the last question's id changes, not the count: older pages prepended above raised the count and slid the view off them.
+- The two stacks' UI kits differ in defaults; match Vue by hand: React's model `SelectContent` takes `position="popper"` (Radix defaults to item-aligned, a short scrolling list), and its phone sheet `preventDefault`s `onOpenAutoFocus` (Radix skips links and focuses the search box, bringing up a phone's keyboard). The React highlighter's languages mirror Vue's `ui/code-block/highlighter.ts`.
+- A `SidebarMenuButton` tooltip opens on focus even when hidden (expanded, or on a phone) and takes the first Escape: in Vue's phone sheet Escape closed an invisible tooltip, not the sheet. `ChatSessions` gives New chat a tooltip only when collapsed to icons.
+- React's page: the SDK's `onFinish`/`onError` are made with the first render, so they only record the event in state; effects act on it with current values.
+- The panel's resize handle reads "Resize sidebar" in React (core's React `SidebarResizer` takes no label); Vue's falls through "Resize chat list".
 - A vue-stream-markdown node renderer (`ChatCodeBlock`) sets `inheritAttrs: false`: the library passes it `parentNode`, `markdownParser` and more, which would land on its root element, and `parentNode` warns on every streamed chunk.
 - `AiChatSettings` properties carry no `@var` array shapes: spatie/laravel-settings parses them for casts.
 

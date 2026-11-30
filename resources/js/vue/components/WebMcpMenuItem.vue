@@ -11,14 +11,14 @@ import {
 } from '@/components/ui/sidebar';
 import { useClipboard } from '@vueuse/core';
 import { trans } from 'laravel-vue-i18n';
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue';
 import IconBot from '~icons/lucide/bot';
 import IconBotOff from '~icons/lucide/bot-off';
 import IconCheck from '~icons/lucide/check';
 import IconCopy from '~icons/lucide/copy';
 import IconEye from '~icons/lucide/eye';
 import IconPencil from '~icons/lucide/pencil';
-import { offeredTools, webMcpSupported } from '../../lib/webmcp';
+import { offeredTools as currentTools, onOfferedToolsChange, webMcpSupported } from '../../lib/webmcp';
 import { Button } from './ui/button';
 
 /**
@@ -26,6 +26,15 @@ import { Button } from './ui/button';
  * `dashboard::sidebar.end`). Shown only while a page offers tools; without
  * WebMCP in the browser it lists them anyway, with the steps to turn it on.
  */
+// The lib is plain JavaScript (React reads it too): a ref follows it while this is mounted.
+const offeredTools = shallowRef(currentTools());
+let stopListening = () => {};
+onMounted(() => {
+    offeredTools.value = currentTools();
+    stopListening = onOfferedToolsChange(() => (offeredTools.value = currentTools()));
+});
+onBeforeUnmount(() => stopListening());
+
 const label = computed(() => (webMcpSupported ? 'WebMCP tools' : 'WebMCP is available'));
 const icon = computed(() => (webMcpSupported ? IconBot : IconBotOff));
 

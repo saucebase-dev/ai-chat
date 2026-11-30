@@ -34,6 +34,9 @@ class AiChatSettings extends Settings
     /** low, medium or high. */
     public ?string $image_quality;
 
+    /** WebMCP (beta): the chat offers the visitor's own browser agent its tools. */
+    public bool $webmcp_enabled;
+
     public static function group(): string
     {
         return 'ai_chat';

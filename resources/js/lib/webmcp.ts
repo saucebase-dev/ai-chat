@@ -3,8 +3,6 @@
  * the page, inside the user's session, so there are no tokens and no second
  * auth surface. https://github.com/webmachinelearning/webmcp
  */
-import { shallowRef } from 'vue';
-
 export interface WebMcpTool {
     name: string;
     description: string;
@@ -26,8 +24,26 @@ interface ModelContext {
     ): Promise<void>;
 }
 
-/** What the open page offers, listed by the WebMCP panel even where the browser can't call it yet. */
-export const offeredTools = shallowRef<WebMcpTool[]>([]);
+let offered: WebMcpTool[] = [];
+const listeners = new Set<() => void>();
+
+function offer(tools: WebMcpTool[]): void {
+    offered = tools;
+    listeners.forEach((listener) => listener());
+}
+
+/**
+ * What the open page offers, listed by the WebMCP panel even where the browser can't call it
+ * yet. The same list until the offer changes, so React's useSyncExternalStore can read it.
+ */
+export const offeredTools = (): WebMcpTool[] => offered;
+
+/** Called on every change of the offer; returns the unsubscribe. Plain JavaScript, so both stacks read it. */
+export function onOfferedToolsChange(listener: () => void): () => void {
+    listeners.add(listener);
+
+    return () => listeners.delete(listener);
+}
 
 /** Whether this browser can hand the tools to an agent. */
 export const webMcpSupported = typeof document !== 'undefined' && 'modelContext' in document;
@@ -52,8 +68,8 @@ export function registerWebMcpTools(
 ): () => void {
     const context = target?.modelContext;
 
-    offeredTools.value = [...offeredTools.value, ...tools];
-    const withdraw = () => (offeredTools.value = offeredTools.value.filter((offered) => !tools.includes(offered)));
+    offer([...offered, ...tools]);
+    const withdraw = () => offer(offered.filter((tool) => !tools.includes(tool)));
 
     if (!context) {
         return withdraw;
