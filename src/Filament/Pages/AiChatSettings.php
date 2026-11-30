@@ -9,6 +9,7 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -183,6 +184,9 @@ class AiChatSettings extends SettingsPage
                 ->label(__('Instructions'))
                 ->helperText(__('Added to the assistant\'s own instructions: what your product is, the tone to take, what to stay away from.'))
                 ->rows(5),
+            Toggle::make('webmcp_enabled')
+                ->label(__('WebMCP (beta)'))
+                ->helperText(__('Offers the chat\'s tools to the visitor\'s own browser agent (ask, read and switch chats), in browsers that support WebMCP. The standard is still a draft.')),
             Section::make(__('Images'))
                 ->description(__('Where generate_image sends its prompts. Blank: the AI_CHAT_IMAGE_* settings in .env, then laravel/ai\'s default.'))
                 ->schema([

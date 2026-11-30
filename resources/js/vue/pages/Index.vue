@@ -42,6 +42,8 @@ const props = defineProps<{
     /** The models the admin offers. Fewer than two: no picker. */
     models: { label: string; model: string }[];
     defaultModel: string | null;
+    /** WebMCP (beta), turned on in the admin: offer the tools to the visitor's browser agent. */
+    webmcp: boolean;
 }>();
 
 const page = usePage();
@@ -354,6 +356,11 @@ let withdrawTools = () => {};
 
 onMounted(() => {
     focusInput();
+
+    if (!props.webmcp) {
+        return;
+    }
+
     withdrawTools = registerWebMcpTools(
         chatTools({
             conversationId: () => conversationId.value,
