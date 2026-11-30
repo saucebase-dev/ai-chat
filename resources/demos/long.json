@@ -1,0 +1,27 @@
+{
+    "description": "A long answer, for scrolling while it streams.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Explain how a chat reply streams, in detail."
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**A long answer** — one section per stage, from the request to the stored message."
+                },
+                {
+                    "type": "text",
+                    "text": "## 1. The request\n\nThe page posts the message, the chosen model and the conversation id. The server checks the conversation belongs to the user and that the plan still has messages left this month.\n\n## 2. The agent\n\nThe agent reads the conversation so far, its instructions and the tools it may call. It sends all of it to the provider, which starts answering at once.\n\n## 3. Reasoning\n\nModels that think aloud send their reasoning first. It streams as its own part, so the page can show it apart from the answer and fold it away when the answer starts.\n\n## 4. Tools\n\nWhen the model needs something it cannot know, it calls a tool: the account tool reads the user's plan, the image tool draws a picture. Each call streams its input, then its result.\n\n## 5. The answer\n\nThe answer arrives a few words at a time. The page renders the Markdown as it grows, so lists and tables take shape while the reader watches.\n\n## 6. Sources\n\nA web search sends the links it used alongside the answer. They show under the reply, so the reader can check the claims.\n\n## 7. The end\n\nA finish frame closes the reply. The server stores both turns, and the conversation title is written in the background after the first few messages.\n\n## 8. Failures\n\nIf the provider gives out halfway, the stream ends with an error part instead of a broken page, and the reader can try again.\n\n## 1. The request\n\nThe page posts the message, the chosen model and the conversation id. The server checks the conversation belongs to the user and that the plan still has messages left this month.\n\n## 2. The agent\n\nThe agent reads the conversation so far, its instructions and the tools it may call. It sends all of it to the provider, which starts answering at once.\n\n## 3. Reasoning\n\nModels that think aloud send their reasoning first. It streams as its own part, so the page can show it apart from the answer and fold it away when the answer starts.\n\n## 4. Tools\n\nWhen the model needs something it cannot know, it calls a tool: the account tool reads the user's plan, the image tool draws a picture. Each call streams its input, then its result.\n\n## 5. The answer\n\nThe answer arrives a few words at a time. The page renders the Markdown as it grows, so lists and tables take shape while the reader watches.\n\n## 6. Sources\n\nA web search sends the links it used alongside the answer. They show under the reply, so the reader can check the claims.\n\n## 7. The end\n\nA finish frame closes the reply. The server stores both turns, and the conversation title is written in the background after the first few messages.\n\n## 8. Failures\n\nIf the provider gives out halfway, the stream ends with an error part instead of a broken page, and the reader can try again."
+                }
+            ]
+        }
+    ]
+}

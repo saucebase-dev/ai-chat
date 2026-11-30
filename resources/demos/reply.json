@@ -1,0 +1,27 @@
+{
+    "description": "A short answer after some reasoning.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Hi there!"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Reading the question** — a greeting, so a short answer will do."
+                },
+                {
+                    "type": "text",
+                    "text": "Hi! I am running in test mode, so this answer is canned. Ask me anything to see how the chat looks."
+                }
+            ]
+        }
+    ]
+}

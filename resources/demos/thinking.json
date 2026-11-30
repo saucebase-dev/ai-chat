@@ -1,0 +1,27 @@
+{
+    "description": "A long thought before a short answer, as reasoning models give.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "How does the reply reach the page?"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Reading the question** \u2014 they want the path a reply takes, end to end.\n\nThe page posts the message, and the server opens a stream before it has any words. Each chunk of the model's answer becomes a frame: text deltas, reasoning, tool calls and their results. The browser's chat state applies each frame to the last message, so the reply grows in place. Only once the stream has finished is the turn stored, which is why Stop lets the reply finish on the server.\n\n**Checking the edges** \u2014 a failed provider call ends on an error frame whose text is rewritten, so no key or account detail reaches the page. A reply that is asked again replaces the last turn only once the new one is stored. Long replies need more than the default thirty seconds of PHP time, so the stream raises it.\n\n**Shaping the answer** \u2014 short, the request and the stream, then where it is stored."
+                },
+                {
+                    "type": "text",
+                    "text": "The page posts your message and the server streams the reply back frame by frame; the browser grows the message as frames arrive, and the turn is stored once the stream ends."
+                }
+            ]
+        }
+    ]
+}

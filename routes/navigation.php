@@ -3,24 +3,19 @@
 use Saucebase\Core\Facades\Navigation;
 use Saucebase\Core\Navigation\Section;
 
-/*
-|--------------------------------------------------------------------------
-| AiChat Module Navigation
-|--------------------------------------------------------------------------
-|
-| Define AiChat module navigation items here.
-| These items will be loaded automatically when the module is enabled.
-|
-*/
-
-Navigation::add('AiChat', fn () => route('ai-chat.index'), function (Section $section) {
-    $section->attributes([
-        'group' => 'main',
-        'slug' => 'ai-chat',
-        'icon' => 'ai-chat',
-        'badge' => [
-            'content' => 'New',
-            'variant' => 'info',
-        ],
-    ]);
-});
+// With `ai-chat.sessions` = `sidebar` the list leads the app sidebar instead (resources/js/vue/app.ts).
+Navigation::addWhen(
+    fn () => config('ai-chat.sessions') === 'page',
+    'Chat',
+    fn () => route('ai-chat.index'),
+    function (Section $section) {
+        $section->attributes([
+            'group' => 'main',
+            'slug' => 'chat',
+            'icon' => 'chat',
+            'order' => 20,
+            // Active on every chat, not only on /chat.
+            'active' => fn () => request()->routeIs('ai-chat.*'),
+        ]);
+    }
+);

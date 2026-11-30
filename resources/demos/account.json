@@ -1,0 +1,34 @@
+{
+    "description": "The account tool, then an answer from it.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Which plan am I on?"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Checking the account** — the question is about their plan."
+                },
+                {
+                    "type": "tool-about_my_account",
+                    "toolCallId": "call-about_my_account",
+                    "input": {},
+                    "state": "output-available",
+                    "output": "{\"name\": \"Chef\", \"email\": \"chef@example.com\", \"member_since\": \"2026-01-15\", \"plan\": {\"name\": \"Pro\", \"paid\": true, \"limits\": {\"ai_chat_messages\": 2000}}}"
+                },
+                {
+                    "type": "text",
+                    "text": "You are on the **Pro** plan, with 2,000 chat messages a month."
+                }
+            ]
+        }
+    ]
+}

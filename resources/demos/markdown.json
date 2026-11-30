@@ -1,0 +1,23 @@
+{
+    "description": "Markdown: a list, a table and a code block.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Show me some formatting."
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Here is what Markdown looks like in the chat:\n\n- **Bold** and *italic* text\n- `inline code`\n- A [link](https://laravel.com)\n\n> A quote, for good measure.\n\n| Plan | Messages | Images |\n| --- | --- | --- |\n| Free | 50 | 5 |\n| Pro | 2,000 | 100 |\n\n```php\necho 'Hello from a code block';\n```"
+                }
+            ]
+        }
+    ]
+}

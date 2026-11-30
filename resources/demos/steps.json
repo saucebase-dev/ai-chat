@@ -1,0 +1,47 @@
+{
+    "description": "Several tools between its reasoning: a long steps list.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "Can I afford to generate a banner this month?"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "reasoning",
+                    "text": "**Planning** — check the plan's image allowance first, then make the image."
+                },
+                {
+                    "type": "tool-about_my_account",
+                    "toolCallId": "call-account",
+                    "input": {},
+                    "state": "output-available",
+                    "output": "{\"name\": \"Chef\", \"plan\": {\"name\": \"Pro\", \"limits\": {\"ai_chat_images\": 100}}, \"usage\": {\"ai_chat_images\": 12}}"
+                },
+                {
+                    "type": "reasoning",
+                    "text": "**88 images left** — plenty. Now the banner itself."
+                },
+                {
+                    "type": "tool-generate_image",
+                    "toolCallId": "call-banner",
+                    "input": {
+                        "prompt": "A wide banner of a calm sea"
+                    },
+                    "state": "output-available",
+                    "output": "{\"url\": \"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzBjNGE2ZSIvPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjIwMCIgcj0iOTAiIGZpbGw9IiNmZGU2OGEiLz48cmVjdCB5PSIzMzAiIHdpZHRoPSI1MTIiIGhlaWdodD0iMTgyIiBmaWxsPSIjMGY3NjZlIi8+PC9zdmc+\", \"prompt\": \"A wide banner of a calm sea\"}"
+                },
+                {
+                    "type": "text",
+                    "text": "Yes: you have used 12 of your 100 images this month. Here is the banner."
+                }
+            ]
+        }
+    ]
+}

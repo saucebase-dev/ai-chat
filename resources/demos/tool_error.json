@@ -1,0 +1,32 @@
+{
+    "description": "A call to a tool that doesn't exist: that call fails, the reply goes on.",
+    "messages": [
+        {
+            "role": "user",
+            "parts": [
+                {
+                    "type": "text",
+                    "text": "What's the weather in Lisbon?"
+                }
+            ]
+        },
+        {
+            "role": "assistant",
+            "parts": [
+                {
+                    "type": "tool-check_weather",
+                    "toolCallId": "call-weather",
+                    "input": {
+                        "city": "Lisbon"
+                    },
+                    "state": "output-error",
+                    "errorText": "Tool 'check_weather' does not exist."
+                },
+                {
+                    "type": "text",
+                    "text": "I can't check the weather from here. A weather site will have Lisbon's forecast."
+                }
+            ]
+        }
+    ]
+}

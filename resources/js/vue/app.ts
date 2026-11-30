@@ -1,25 +1,30 @@
-// import { registerIcon } from '@/lib/navigation';
-// import IconExample from '~icons/lucide/example';
+import { usePage } from '@inertiajs/vue3';
+import { registerGlobalComponent } from '@saucebase/vue/lib/globalComponents';
+import { registerIcon } from '@saucebase/vue/lib/navigation';
+import { type Component, defineComponent, h } from 'vue';
+import IconChat from '~icons/heroicons/chat-bubble-left-right';
+import ChatSessions from './components/ChatSessions.vue';
+import WebMcpMenuItem from './components/WebMcpMenuItem.vue';
 
-// Custom styles: create resources/css/style.css in this module and uncomment.
-// import '@modules/aichat/resources/css/style.css';
+/** Only while the list lives in the app sidebar (`ai-chat.sessions` = sidebar); else the chat's own panel holds it. */
+function inAppSidebar(component: Component): Component {
+    return defineComponent({
+        setup() {
+            const page = usePage();
 
-/**
- * AiChat module setup
- * Called before the first render, on the server too: register things here,
- * and leave anything that needs window or document to afterMount()
- */
-export function setup() {
-    console.debug('AiChat module loaded');
-
-    // Register icons for navigation items defined in routes/navigation.php
-    // registerIcon('ai-chat', IconExample);
+            return () => ((page.props.chat as { sessions_in?: string } | undefined)?.sessions_in === 'sidebar' ? h(component) : null);
+        },
+    });
 }
 
 /**
- * AiChat module after mount logic
- * Called in the browser after the app has mounted
+ * Called before the first render, on the server too.
  */
-export function afterMount() {
-    console.debug('AiChat module after mount logic executed');
+export function setup() {
+    // The "Chat" item (routes/navigation.php), with the list on the chat page.
+    registerIcon('chat', IconChat);
+    // New chat and the history, in the app sidebar between the nav and the bottom links.
+    registerGlobalComponent('dashboard::sidebar.content', inAppSidebar(ChatSessions));
+    // What the visitor's browser agent can do here, while a page offers WebMCP tools.
+    registerGlobalComponent('dashboard::sidebar.end', inAppSidebar(WebMcpMenuItem));
 }
