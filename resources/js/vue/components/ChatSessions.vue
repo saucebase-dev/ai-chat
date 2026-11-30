@@ -25,6 +25,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { watchDebounced } from '@vueuse/core';
+import { trans } from 'laravel-vue-i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import IconChevronRight from '~icons/heroicons/chevron-right';
 import IconHistory from '~icons/heroicons/clock';
@@ -42,7 +43,10 @@ import { groupSessions, type Session, type SessionList } from '../../lib/session
  * own panel (ChatPanel) when it is `page`.
  */
 const page = usePage();
-const { toggleSidebar } = useSidebar();
+const { toggleSidebar, state, isMobile } = useSidebar();
+// A tooltip only where it can show (collapsed to icons): a hidden one still opens on focus and
+// takes the first Escape, so in the phone sheet Escape closed an invisible tooltip, not the sheet.
+const newChatTooltip = computed(() => (state.value === 'collapsed' && !isMobile.value ? trans('New chat') : undefined));
 
 const list = computed(() => (page.props.chat as { sessions?: SessionList } | undefined)?.sessions);
 const sessions = computed(() => list.value?.data ?? []);
@@ -143,7 +147,7 @@ function confirmDelete(): void {
         <SidebarGroupContent>
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton as-child :tooltip="$t('New chat')">
+                    <SidebarMenuButton as-child :tooltip="newChatTooltip">
                         <Link :href="route('ai-chat.index')" data-testid="new-chat">
                             <IconNewChat />
                             <span>{{ $t('New chat') }}</span>
