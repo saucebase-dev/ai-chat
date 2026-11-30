@@ -38,7 +38,7 @@ const { copy, copied } = useClipboard({ copiedDuring: 2000, legacy: true });
         :as-child="asChild"
         :variant="variant"
         :size="size"
-        :aria-label="copied ? 'Copied' : 'Copy'"
+        :aria-label="$attrs['aria-label'] ?? (copied ? 'Copied' : 'Copy')"
         :class="cn('', props.class)"
         @click="copy(props.value)"
     >

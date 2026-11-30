@@ -1,0 +1,60 @@
+/*
+ * The chat fills the window below the header and scrolls inside, never the page.
+ * height: 1px makes the layout's min-height (the window, less an announcement
+ * banner) a definite height its flex children can fill.
+ */
+[data-slot='sidebar-wrapper']:has([data-chat-page]) {
+    height: 1px;
+}
+
+[data-slot='sidebar-inset']:has([data-chat-page]) {
+    min-height: 0;
+    overflow: hidden;
+}
+
+[data-slot='sidebar-inset'] > main:has([data-chat-page]) {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+}
+
+[data-slot='sidebar-inset']
+    > main:has([data-chat-page])
+    > .page-transition-wrapper {
+    min-height: 0;
+    flex: 1;
+}
+
+/* The scroll button's dots while a reply streams. A fixed travel: animate-bounce moves a
+   quarter of the element's height, a 1px twitch on a 4px dot. */
+[data-chat-dots] > span {
+    width: 0.25rem;
+    height: 0.25rem;
+    border-radius: calc(infinity * 1px);
+    background-color: currentColor;
+    animation: ai-chat-dot-bounce 0.9s ease-in-out infinite;
+}
+
+[data-chat-dots] > span:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+[data-chat-dots] > span:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+@keyframes ai-chat-dot-bounce {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-chat-dots] > span {
+        animation: none;
+    }
+}

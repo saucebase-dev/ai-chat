@@ -3,9 +3,12 @@
     "private": true,
     "type": "module",
     "dependencies": {
+        "@ai-sdk/react": "^4.0.181",
         "@ai-sdk/vue": "^4.0.181",
+        "@shadcn/react": "^0.3.1",
         "ai": "^7.0.181",
         "shiki": "^4.6.0",
+        "streamdown": "^2.8.1",
         "vue-stream-markdown": "^1.1.0"
     }
 }

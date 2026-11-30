@@ -22,9 +22,9 @@ A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-rea
 - **Dictation** in the message box
 - **Admin panel**: provider API keys, the models users can pick, extra instructions, image settings, and a read-only conversation viewer
 - **Test mode**: a demo provider answers, so you can build and try the chat without a key or tokens
-- **WebMCP**: the visitor's own browser agent can ask the assistant and read or switch chats
+- **WebMCP** (beta, off until turned on): the visitor's own browser agent can ask the assistant and read or switch chats
 - **Two layouts**: a "Chat" item in the app sidebar and the chats in a panel of their own, or the chats in the app sidebar for a chat-first app
-- **Vue** (React to come)
+- **Vue and React**
 
 ## Install
 
@@ -54,6 +54,7 @@ In the admin panel, under **Settings → AI chat** (people with the `manage ai c
 - **API keys** for each provider, stored encrypted. A key set in `.env` (laravel/ai's `config/ai.php`) works too, and the admin shows which keys come from there.
 - **Models**: the ones users can pick, and the default. Only providers with a key are offered.
 - **Instructions** added to the assistant's own.
+- **WebMCP (beta)**: off by default. On, the chat offers its tools to the visitor's own browser agent, in browsers that support WebMCP (a draft standard).
 - **Images**: the provider, model and quality `generate_image` uses. `.env` can set them too (`AI_CHAT_IMAGE_PROVIDER`, `AI_CHAT_IMAGE_MODEL`, `AI_CHAT_IMAGE_QUALITY`); without either, laravel/ai's default for images.
 
 The conversation viewer is under **Chats**.

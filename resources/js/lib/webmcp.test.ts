@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chatTools, type ChatToolsContext } from './chatTools';
-import { offeredTools, registerWebMcpTools, type WebMcpTool } from './webmcp';
+import { offeredTools, onOfferedToolsChange, registerWebMcpTools, type WebMcpTool } from './webmcp';
 
 function context(overrides: Partial<ChatToolsContext> = {}): ChatToolsContext {
     return {
@@ -77,10 +77,27 @@ describe('registerWebMcpTools', () => {
     it('lists what the page offers until withdrawn, with or without WebMCP, so the panel can show it', () => {
         const withdraw = registerWebMcpTools(tools, {});
 
-        expect(offeredTools.value.map((offered) => offered.name)).toEqual(tools.map((offered) => offered.name));
+        expect(offeredTools().map((offered) => offered.name)).toEqual(tools.map((offered) => offered.name));
 
         withdraw();
-        expect(offeredTools.value).toEqual([]);
+        expect(offeredTools()).toEqual([]);
+    });
+
+    // Plain JavaScript, so both stacks read it: React through useSyncExternalStore, Vue through a ref.
+    it('tells listeners when the offer changes, and keeps one list between changes', () => {
+        const listener = vi.fn();
+        const stop = onOfferedToolsChange(listener);
+
+        const withdraw = registerWebMcpTools(tools, {});
+        expect(listener).toHaveBeenCalledTimes(1);
+        expect(offeredTools()).toBe(offeredTools());
+
+        withdraw();
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        stop();
+        registerWebMcpTools(tools, {})();
+        expect(listener).toHaveBeenCalledTimes(2);
     });
 
     it('registers every tool and withdraws them all together', () => {

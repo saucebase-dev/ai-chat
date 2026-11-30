@@ -18,7 +18,8 @@
     },
     "saucebase": {
       "frameworks": [
-        "vue"
+        "vue",
+        "react"
       ]
     },
     "branch-alias": {
@@ -29,7 +30,8 @@
     "psr-4": {
       "Modules\\AiChat\\": "src/",
       "Modules\\AiChat\\Database\\Factories\\": "database/factories/",
-      "Modules\\AiChat\\Database\\Seeders\\": "database/seeders/"
+      "Modules\\AiChat\\Database\\Seeders\\": "database/seeders/",
+      "Modules\\AiChat\\Tests\\Support\\": "tests/Support/"
     }
   },
   "autoload-dev": {
