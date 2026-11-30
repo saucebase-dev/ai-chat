@@ -1,45 +1,45 @@
 {
-    "name": "saucebase/ai-chat",
-    "description": "AI chat with streaming replies, web search, image generation, account-aware tools, plan usage limits and WebMCP.",
-    "type": "saucebase-module",
-    "license": "proprietary",
-    "version": "v1.0.0",
-    "authors": [
-        {
-            "name": "Saucebase",
-            "email": "hello@saucebase.dev"
-        }
-    ],
-    "extra": {
-        "laravel": {
-            "providers": [
-                "Modules\\AiChat\\Providers\\AiChatServiceProvider"
-            ]
-        },
-        "saucebase": {
-            "frameworks": [
-                "vue"
-            ]
-        },
-        "branch-alias": {
-            "dev-dev": "1.x-dev"
-        }
-    },
-    "autoload": {
-        "psr-4": {
-            "Modules\\AiChat\\": "src/",
-            "Modules\\AiChat\\Database\\Factories\\": "database/factories/",
-            "Modules\\AiChat\\Database\\Seeders\\": "database/seeders/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Modules\\AiChat\\Tests\\": "tests/"
-        }
-    },
-    "minimum-stability": "stable",
-    "require": {
-        "saucebase/core": "^3.3",
-        "laravel/ai": "^0.11"
+  "name": "saucebase/ai-chat",
+  "description": "AI chat with streaming replies, web search, image generation, account-aware tools, plan usage limits and WebMCP.",
+  "type": "saucebase-module",
+  "license": "proprietary",
+  "version": "v0.1.0",
+  "authors": [
+    {
+      "name": "Saucebase",
+      "email": "hello@saucebase.dev"
     }
+  ],
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Modules\\AiChat\\Providers\\AiChatServiceProvider"
+      ]
+    },
+    "saucebase": {
+      "frameworks": [
+        "vue"
+      ]
+    },
+    "branch-alias": {
+      "dev-dev": "1.x-dev"
+    }
+  },
+  "autoload": {
+    "psr-4": {
+      "Modules\\AiChat\\": "src/",
+      "Modules\\AiChat\\Database\\Factories\\": "database/factories/",
+      "Modules\\AiChat\\Database\\Seeders\\": "database/seeders/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Modules\\AiChat\\Tests\\": "tests/"
+    }
+  },
+  "minimum-stability": "stable",
+  "require": {
+    "saucebase/core": "^3.3",
+    "laravel/ai": "^0.11"
+  }
 }
