@@ -14,4 +14,5 @@ jobs:
         uses: saucebase-dev/core/.github/workflows/test-module.yml@main
         with:
             module: ai-chat
-            # dependencies: saucebase/auth  # add space-separated packages if needed
+            # Login (guests are sent to it) and billing's plans (the message and image limits).
+            dependencies: saucebase/auth saucebase/billing
