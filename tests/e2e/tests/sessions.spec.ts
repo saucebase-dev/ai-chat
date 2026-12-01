@@ -5,6 +5,8 @@ import { ask, chatMenu, helper, panel } from '../helpers';
 test.describe('Chat list', () => {
     test.beforeEach(async ({ laravel, credentials, loginAs }) => {
         await laravel.config('ai-chat.test_mode', true);
+        // The chat's own panel, also in an app that puts the list in its sidebar (the chat template).
+        await laravel.config('ai-chat.sessions', 'page');
         await loginAs(credentials.user);
     });
 
