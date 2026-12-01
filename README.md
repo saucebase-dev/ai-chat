@@ -5,10 +5,11 @@
 [![Tests](https://github.com/saucebase-dev/ai-chat/actions/workflows/test.yml/badge.svg)](https://github.com/saucebase-dev/ai-chat/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/saucebase-dev/ai-chat)](https://github.com/saucebase-dev/ai-chat/releases)
 [![Saucebase Core](https://img.shields.io/packagist/dependency-v/saucebase/ai-chat/saucebase%2Fcore?label=Saucebase%20Core&color=FF6B35)](https://github.com/saucebase-dev/core)
+[![License](https://img.shields.io/github/license/saucebase-dev/ai-chat)](LICENSE)
 
 </div>
 
-A streaming AI chat for Saucebase apps, at `/chat`, built on [laravel/ai](https://github.com/laravel/ai).
+Laravel AI chat for Saucebase: streaming replies, conversation history, web search, image generation and plan limits, built on [laravel/ai](https://github.com/laravel/ai), on Vue or React. It opens at `/chat`.
 
 A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-ready Laravel SaaS kit. Modules are Composer packages you add to a Saucebase app; once installed, the code is yours to change.
 
@@ -28,9 +29,7 @@ A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-rea
 
 ## Install
 
-AI Chat is a private module: your app needs access to the Saucebase package registry. <!-- TODO: how to get access, as for tenancy -->
-
-**New to Saucebase?** Start a new app first:
+**New to Saucebase?** Start a new app and pick **ai-chat** when it asks for modules:
 
 ```bash
 curl -fsSL https://install.saucebase.dev | bash
@@ -96,3 +95,7 @@ php artisan test --compact modules/ai-chat/tests
 npx vitest run modules/ai-chat
 npx playwright test modules/ai-chat/tests/e2e --project="@ai-chat*"
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -4,14 +4,22 @@ import { ask, helper } from '../helpers';
 // The month's messages against the plan's limit, with billing: a bar above the box from 80%,
 // an orange one at the limit, which stays, and Send turned off.
 test.describe('Chat limits', () => {
+    // The user's monthly limit: 10 from their own plan, or more when the app's free plan
+    // allows more (the chat template's allows 50).
+    let limit = 0;
+    // Questions already asked: n questions are 2n - 1 stored messages, the last a question.
+    const asked = (questions: number) => 2 * questions - 1;
+
     test.beforeEach(async ({ laravel, credentials, loginAs }) => {
-        // A plan of the user's own with 10 messages a month.
-        const limited = await laravel.callFunction<boolean>(
+        const limited = await laravel.callFunction<number | null>(
             `${helper}::limitMessages`,
             [credentials.user.email, 10],
         );
-        test.skip(!limited, 'Billing is not installed.');
+        test.skip(limited === null, 'Billing is not installed.');
+        limit = limited ?? 0;
         await laravel.config('ai-chat.test_mode', true);
+        // The chat's own panel, also in an app that puts the list in its sidebar (the chat template).
+        await laravel.config('ai-chat.sessions', 'page');
         await loginAs(credentials.user);
     });
 
@@ -20,20 +28,21 @@ test.describe('Chat limits', () => {
         laravel,
         credentials,
     }) => {
-        // 7 questions this month.
+        // One question short of 80%, which the bar shows from.
+        const shown = Math.ceil(limit * 0.8);
         await laravel.callFunction(`${helper}::conversation`, [
             credentials.user.email,
             'Earlier',
-            13,
+            asked(shown - 1),
         ]);
         await page.goto('/chat');
         await expect(page.getByTestId('chat-input')).toBeVisible();
         await expect(page.getByTestId('chat-usage')).toHaveCount(0);
 
-        await ask(page, 'The eighth');
+        await ask(page, 'One more');
 
         const bar = page.getByTestId('chat-usage');
-        await expect(bar).toContainText('8 of 10');
+        await expect(bar).toContainText(`${shown} of ${limit}`);
         await expect(bar.getByTestId('chat-upgrade')).toBeVisible();
 
         await bar.getByRole('button', { name: 'Dismiss' }).click();
@@ -49,16 +58,16 @@ test.describe('Chat limits', () => {
         laravel,
         credentials,
     }) => {
-        // 10 questions this month.
+        // Every question of the month.
         await laravel.callFunction(`${helper}::conversation`, [
             credentials.user.email,
             'Earlier',
-            19,
+            asked(limit),
         ]);
         await page.goto('/chat');
 
         const bar = page.getByTestId('chat-usage');
-        await expect(bar).toContainText('all 10');
+        await expect(bar).toContainText(`all ${limit}`);
         await expect(bar.getByRole('button', { name: 'Dismiss' })).toHaveCount(
             0,
         );

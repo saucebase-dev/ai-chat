@@ -101,3 +101,5 @@ npx playwright test modules/ai-chat/tests/e2e --project="@ai-chat*"   # E2E
 ```
 
 E2E specs turn test mode on per test (`laravel.config('ai-chat.test_mode', true)` in `beforeEach`, as themes does), so no key is needed in CI or locally.
+
+They also run inside the chat template, which puts the list in the app sidebar (`sessions=sidebar`) and seeds a Free plan of 50 messages a month. A spec about the panel sets `laravel.config('ai-chat.sessions', 'page')` too; one that sends many messages makes room with `limitMessages()`, and the limits specs count from the limit it returns, not a fixed number.

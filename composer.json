@@ -1,8 +1,31 @@
 {
   "name": "saucebase/ai-chat",
-  "description": "AI chat with streaming replies, web search, image generation, account-aware tools, plan usage limits and WebMCP.",
+  "description": "Laravel AI chat for your SaaS: streaming replies, conversation history, web search, image generation, tools that read the user's account, monthly limits per plan and a model picker for OpenAI, Anthropic, Gemini and more. Built on laravel/ai, on Vue and React (Inertia).",
+  "keywords": [
+    "saucebase",
+    "saucebase-module",
+    "laravel",
+    "laravel-package",
+    "filament",
+    "inertiajs",
+    "vuejs",
+    "reactjs",
+    "laravel-ai",
+    "ai-chat",
+    "chatbot",
+    "ai-assistant",
+    "llm",
+    "openai",
+    "anthropic",
+    "gemini",
+    "ollama",
+    "image-generation",
+    "web-search",
+    "webmcp"
+  ],
+  "homepage": "https://saucebase-dev.github.io/docs/",
   "type": "saucebase-module",
-  "license": "proprietary",
+  "license": "MIT",
   "version": "v0.2.0",
   "authors": [
     {

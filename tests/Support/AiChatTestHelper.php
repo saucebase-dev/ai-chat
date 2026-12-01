@@ -81,12 +81,14 @@ class AiChatTestHelper
     /**
      * Subscribes the user to a plan with a monthly message limit: theirs alone, so specs
      * running beside it keep no limit (a key none of a user's plans declares is unlimited).
-     * False without billing.
+     * Returns the limit the user ends up with: an app's free plan can allow more (the chat
+     * template's allows 50), and billing gives the user the more generous of the two. Null
+     * without billing.
      */
-    public static function limitMessages(string $email, int $limit): bool
+    public static function limitMessages(string $email, int $limit): ?int
     {
         if (! class_exists(Product::class)) {
-            return false;
+            return null;
         }
 
         $user = User::where('email', $email)->firstOrFail();
@@ -106,7 +108,7 @@ class AiChatTestHelper
             'price_id' => $price->getKey(),
         ]);
 
-        return true;
+        return Usage::limit($user->fresh(), Usage::MESSAGES);
     }
 
     /** Turns WebMCP (beta) on or off for the whole site. Returns what it was. */

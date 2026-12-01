@@ -15,11 +15,19 @@ const topOf = (page: Page, text: string) =>
 test.describe('Chat history', () => {
     test.beforeEach(async ({ laravel, credentials, loginAs, page }) => {
         await laravel.config('ai-chat.test_mode', true);
+        // The chat's own panel, also in an app that puts the list in its sidebar (the chat template).
+        await laravel.config('ai-chat.sessions', 'page');
         await loginAs(credentials.user);
         const id = await laravel.callFunction<string>(
             `${helper}::conversation`,
             [credentials.user.email, 'Long chat', 120],
         );
+        // Room for another question: these 60 are over a free plan's monthly limit (the chat
+        // template's allows 50). Without billing there is no limit.
+        await laravel.callFunction(`${helper}::limitMessages`, [
+            credentials.user.email,
+            1000,
+        ]);
         await page.goto(`/chat/${id}`);
     });
 
