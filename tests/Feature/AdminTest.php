@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Ai\Ai;
+use Laravel\Ai\Enums\MessageStatus;
 use Laravel\Ai\Models\Conversation;
 use Livewire\Livewire;
 use Modules\AiChat\Ai\ChatAgent;
@@ -162,12 +163,64 @@ class AdminTest extends TestCase
             'agent' => ChatAgent::class,
             'role' => 'user',
             'content' => 'Draft our launch email',
-            'attachments' => '[]', 'tool_calls' => '[]', 'tool_results' => '[]', 'usage' => '[]', 'meta' => '[]',
+            'attachments' => [], 'steps' => [], 'usage' => [], 'meta' => [], 'status' => MessageStatus::Completed,
         ]);
 
         $this->actingAs($this->manager());
 
         $this->get(ConversationResource::getUrl())->assertOk()->assertSee('Launch email')->assertSee('Ada');
         $this->get(ConversationResource::getUrl('view', ['record' => $conversation]))->assertOk()->assertSee('Draft our launch email');
+    }
+
+    public function test_a_conversation_reads_as_a_chat_with_its_images(): void
+    {
+        $owner = User::factory()->create(['name' => 'Ada', 'email' => 'ada@example.com']);
+        $conversation = Conversation::create([
+            'id' => (string) Str::uuid(),
+            'participant_type' => $owner->getMorphClass(),
+            'participant_id' => $owner->getKey(),
+            'title' => 'Kites',
+        ]);
+        $say = fn (string $role, string $content, array $calls = []) => $conversation->messages()->create([
+            'id' => (string) Str::uuid7(),
+            'participant_type' => $owner->getMorphClass(),
+            'participant_id' => $owner->getKey(),
+            'agent' => ChatAgent::class,
+            'role' => $role,
+            'content' => $content,
+            'attachments' => [], 'usage' => [], 'meta' => [], 'status' => MessageStatus::Completed,
+            'steps' => [['content' => $content, 'tool_calls' => $calls, 'reasoning' => '', 'replay_blocks' => [], 'provider_tool_calls' => []]],
+        ]);
+        $say('user', 'Draw a <b>red</b> kite');
+        $say('assistant', 'Here is **your kite**.<script>alert(1)</script>', [[
+            'id' => 'call-1', 'name' => 'generate_image', 'arguments' => ['prompt' => 'A red kite'],
+            'result' => json_encode(['url' => '/storage/kite.png', 'prompt' => 'A red kite']),
+        ]]);
+
+        $this->actingAs($this->manager());
+
+        $this->get(ConversationResource::getUrl('view', ['record' => $conversation]))
+            ->assertOk()
+            ->assertSeeInOrder(['Ada', 'ada@example.com', 'data-role="user"', 'data-role="assistant"'], false)
+            // What the user typed, as they typed it; the reply as the chat shows it.
+            ->assertSee('Draw a <b>red</b> kite')
+            ->assertSee('<strong>your kite</strong>', false)
+            ->assertSee('src="/storage/kite.png"', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
+    }
+
+    public function test_a_conversation_without_messages_says_so(): void
+    {
+        $owner = User::factory()->create();
+        $conversation = Conversation::create([
+            'id' => (string) Str::uuid(),
+            'participant_type' => $owner->getMorphClass(),
+            'participant_id' => $owner->getKey(),
+            'title' => 'What plan am I on?',
+        ]);
+
+        $this->actingAs($this->manager());
+
+        $this->get(ConversationResource::getUrl('view', ['record' => $conversation]))->assertOk()->assertSee('No saved messages');
     }
 }

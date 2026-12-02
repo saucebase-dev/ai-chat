@@ -46,11 +46,20 @@ npm install && npm run build
 
 It needs [Auth](https://github.com/saucebase-dev/auth) for sign-in. Conversation titles are written by a queued job, so run a queue worker.
 
+## Upgrade from 0.x
+
+Version 1 needs laravel/ai 1.4 or newer, which stores chats in a new format. The module's migration creates the new tables on a fresh install only, so an app that already has chats must convert them:
+
+- **Keep the chats:** back up the database, copy the backfill migration from [laravel/ai's upgrade guide](https://github.com/laravel/ai/blob/1.x/UPGRADE.md#conversation-messages-now-store-steps) into `database/migrations`, and run `php artisan migrate`.
+- **Start over:** rebuild the database with `php artisan migrate:fresh`. This deletes all of the app's data, not only the chats.
+
+Until then, chats don't save or reopen.
+
 ## Configuration
 
 In the admin panel, under **Settings → AI chat** (people with the `manage ai chat` permission, and admins), in four sections:
 
-- **Models**: each provider with its API key (stored encrypted; a key set in `.env`, laravel/ai's `config/ai.php`, works too) and the models users can pick, and the default model. Only providers with a key are offered. In test mode the page says the demos replace them.
+- **Models**: each provider with its API key (stored encrypted; a key set in `.env`, laravel/ai's `config/ai.php`, works too) and the models users can pick, and the default model. Only providers with a key are offered. Amazon Bedrock also needs `composer require aws/aws-sdk-php`. In test mode the page says the demos replace them.
 - **Assistant**: instructions added to the assistant's own.
 - **Images**: the provider, model and quality `generate_image` uses. `.env` can set them too (`AI_CHAT_IMAGE_PROVIDER`, `AI_CHAT_IMAGE_MODEL`, `AI_CHAT_IMAGE_QUALITY`); without either, laravel/ai's default for images.
 - **WebMCP (beta)**: off by default. On, the chat offers its tools to the visitor's own browser agent, in browsers that support WebMCP (a draft standard).

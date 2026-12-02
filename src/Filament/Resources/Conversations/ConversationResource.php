@@ -4,10 +4,11 @@ namespace Modules\AiChat\Filament\Resources\Conversations;
 
 use BackedEnum;
 use Filament\Actions\ViewAction;
-use Filament\Infolists\Components\RepeatableEntry;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -63,16 +64,23 @@ class ConversationResource extends Resource
     public static function infolist(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
-            TextEntry::make('participant.name')->label(__('User')),
-            // Ordered by id: laravel/ai keys messages with time-ordered UUIDv7.
-            RepeatableEntry::make('transcript')
-                ->label(__('Transcript'))
-                ->state(fn (Conversation $record) => $record->messages()->whereIn('role', ['user', 'assistant'])->orderBy('id')->get(['role', 'content'])->toArray())
+            Section::make(fn (Conversation $record): string => self::participantName($record))
+                ->description(fn (Conversation $record): ?string => $record->participant?->getAttribute('email'))
+                ->icon(Heroicon::OutlinedUser)
+                ->maxWidth(Width::FourExtraLarge)
                 ->schema([
-                    TextEntry::make('role')->hiddenLabel()->badge(),
-                    TextEntry::make('content')->hiddenLabel()->markdown(),
+                    View::make('ai-chat::filament.transcript')->viewData(fn (Conversation $record): array => [
+                        'name' => self::participantName($record),
+                        // Ordered by id: laravel/ai keys messages with time-ordered UUIDv7.
+                        'messages' => $record->messages()->whereIn('role', ['user', 'assistant'])->orderBy('id')->get(['id', 'role', 'content', 'steps', 'created_at']),
+                    ]),
                 ]),
         ]);
+    }
+
+    protected static function participantName(Conversation $record): string
+    {
+        return $record->participant?->getAttribute('name') ?? __('User');
     }
 
     public static function getPages(): array

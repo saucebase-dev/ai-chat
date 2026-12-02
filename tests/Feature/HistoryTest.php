@@ -5,9 +5,14 @@ namespace Modules\AiChat\Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Laravel\Ai\Ai;
+use Laravel\Ai\Enums\MessageStatus;
 use Laravel\Ai\Models\Conversation;
+use Laravel\Ai\Responses\Data\ToolCall;
 use Modules\AiChat\Ai\ChatAgent;
 use Modules\AiChat\Http\Controllers\AiChatController;
+use Modules\AiChat\Usage;
+use RuntimeException;
 use Tests\TestCase;
 
 class HistoryTest extends TestCase
@@ -42,11 +47,11 @@ class HistoryTest extends TestCase
                 'agent' => ChatAgent::class,
                 'role' => $n % 2 ? 'user' : 'assistant',
                 'content' => "Message {$n}",
-                'attachments' => '[]',
-                'tool_calls' => '[]',
-                'tool_results' => '[]',
-                'usage' => '[]',
-                'meta' => '[]',
+                'attachments' => [],
+                'steps' => [],
+                'usage' => [],
+                'meta' => [],
+                'status' => MessageStatus::Completed,
             ]);
         }
 
@@ -130,6 +135,31 @@ class HistoryTest extends TestCase
             ->assertInertia(fn ($page) => $page->has('initialMessages', 0));
     }
 
+    public function test_a_reply_that_fails_after_a_tool_ran_stores_nothing_and_keeps_the_turns_before_it(): void
+    {
+        config(['ai-chat.test_mode' => false]);
+        $user = User::factory()->create();
+        $send = function (array $data) use ($user): string {
+            $response = $this->actingAs($user)->post(route('ai-chat.stream'), $data);
+            $response->streamedContent();
+
+            return (string) $response->headers->get('X-Conversation-Id');
+        };
+
+        Ai::fakeAgent(ChatAgent::class, ['Hi.']);
+        $id = $send(['message' => 'Hello']);
+
+        // The first step calls a tool, the second one dies.
+        Ai::fakeAgent(ChatAgent::class, [
+            new ToolCall('call-1', 'about_my_account', []),
+            fn () => throw new RuntimeException('Rate limited.'),
+        ]);
+        $send(['message' => 'What is my plan?', 'conversation_id' => $id]);
+
+        $this->assertSame(['Hello', 'Hi.'], Conversation::findOrFail($id)->messages()->orderBy('id')->pluck('content')->all());
+        $this->assertSame(1, Usage::messagesThisMonth($user));
+    }
+
     public function test_a_reopened_chat_shows_its_generated_images(): void
     {
         $user = User::factory()->create();
@@ -140,18 +170,18 @@ class HistoryTest extends TestCase
             'title' => 'Kites',
         ]);
 
-        $row = fn (string $role, string $content, array $toolResults = []) => $conversation->messages()->create([
+        $row = fn (string $role, string $content, array $toolCalls = []) => $conversation->messages()->create([
             'id' => (string) Str::uuid7(),
             'participant_type' => $user->getMorphClass(),
             'participant_id' => $user->getKey(),
             'agent' => ChatAgent::class,
             'role' => $role,
             'content' => $content,
-            'attachments' => '[]',
-            'tool_calls' => '[]',
-            'tool_results' => json_encode($toolResults),
-            'usage' => '[]',
-            'meta' => '[]',
+            'attachments' => [],
+            'steps' => [['content' => $content, 'tool_calls' => $toolCalls, 'reasoning' => '', 'replay_blocks' => [], 'provider_tool_calls' => []]],
+            'usage' => [],
+            'meta' => [],
+            'status' => MessageStatus::Completed,
         ]);
 
         $row('user', 'Draw a red kite');
@@ -160,7 +190,6 @@ class HistoryTest extends TestCase
             'name' => 'generate_image',
             'arguments' => ['prompt' => 'A red kite'],
             'result' => json_encode(['url' => '/storage/ai-chat/images/1/2026-11/kite.png', 'prompt' => 'A red kite']),
-            'result_id' => null,
         ]]);
 
         $this->actingAs($user)->get(route('ai-chat.show', $conversation->id))->assertInertia(fn ($page) => $page

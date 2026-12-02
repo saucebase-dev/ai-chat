@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Ai\Enums\MessageStatus;
 use Laravel\Ai\Messages\Message;
 use Laravel\Ai\Models\Conversation;
 use Laravel\Ai\Models\ConversationMessage;
@@ -91,13 +92,11 @@ class AiChatController
             ->when($before, fn ($query) => $query->where('id', '<', $before))
             ->orderByDesc('id')
             ->limit(self::MESSAGES_PER_PAGE + 1)
-            ->get(['id', 'role', 'content', 'tool_results']);
+            ->get(['id', 'role', 'content', 'steps']);
 
         $messages = $rows->take(self::MESSAGES_PER_PAGE)->reverse()
             ->map(function (ConversationMessage $message): array {
-                // Cast to an array by the model; decoded here too in case a store keeps raw JSON.
-                $results = $message->getAttribute('tool_results');
-                $images = collect(is_array($results) ? $results : (json_decode((string) $results, true) ?: []))
+                $images = collect($message->tool_results)
                     ->filter(fn (array $result): bool => ($result['name'] ?? null) === GenerateImage::NAME && empty($result['failed']))
                     ->map(fn (array $result): array => [
                         'type' => 'tool-'.GenerateImage::NAME,
@@ -218,6 +217,7 @@ class AiChatController
                 $conversation->messages()->whereKey($replaced)->delete();
                 $this->retitle($conversation);
             })
+            ->catch(fn () => $this->forgetFailedTurn($conversation))
             ->usingVercelDataProtocol()
             ->toResponse($request);
 
@@ -244,6 +244,24 @@ class AiChatController
         }
 
         return $conversation->messages()->where('id', '>=', $last->getKey())->pluck('id')->all();
+    }
+
+    /**
+     * Drop the turn laravel/ai stores when a reply fails after its first step: a
+     * failed reply stores nothing, so it doesn't count against the user's monthly
+     * messages and trying again doesn't repeat the question.
+     */
+    protected function forgetFailedTurn(Conversation $conversation): void
+    {
+        $failed = $conversation->messages()->where('role', 'assistant')->where('status', MessageStatus::Failed)->max('id');
+
+        if ($failed === null) {
+            return;
+        }
+
+        $question = $conversation->messages()->where('role', 'user')->where('id', '<', $failed)->max('id');
+
+        $conversation->messages()->whereKey(array_filter([$question, $failed]))->delete();
     }
 
     /**
