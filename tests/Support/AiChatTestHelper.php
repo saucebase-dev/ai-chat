@@ -4,6 +4,7 @@ namespace Modules\AiChat\Tests\Support;
 
 use App\Models\User;
 use Illuminate\Support\Str;
+use Laravel\Ai\Enums\MessageStatus;
 use Laravel\Ai\Models\Conversation;
 use Modules\AiChat\Ai\ChatAgent;
 use Modules\AiChat\Settings\AiChatSettings;
@@ -45,10 +46,10 @@ class AiChatTestHelper
                 // Cast to JSON by the model: arrays, not JSON strings, or the stored history won't load.
                 'content' => "Message {$n} ".str_repeat('words ', $n % 7 * 10),
                 'attachments' => [],
-                'tool_calls' => [],
-                'tool_results' => [],
+                'steps' => [],
                 'usage' => [],
                 'meta' => [],
+                'status' => MessageStatus::Completed,
             ]);
         }
 

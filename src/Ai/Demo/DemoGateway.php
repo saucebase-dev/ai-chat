@@ -17,10 +17,11 @@ use Laravel\Ai\Messages\UserMessage;
 use Laravel\Ai\Responses\Data\Citation as CitationData;
 use Laravel\Ai\Responses\Data\FinishReason;
 use Laravel\Ai\Responses\Data\GeneratedImage;
+use Laravel\Ai\Responses\Data\ImageUsage;
 use Laravel\Ai\Responses\Data\Meta;
+use Laravel\Ai\Responses\Data\TextUsage;
 use Laravel\Ai\Responses\Data\ToolCall;
 use Laravel\Ai\Responses\Data\UrlCitation;
-use Laravel\Ai\Responses\Data\Usage;
 use Laravel\Ai\Responses\ImageResponse;
 use Laravel\Ai\Streaming\Events\Citation;
 use Laravel\Ai\Streaming\Events\Error;
@@ -142,10 +143,11 @@ class DemoGateway implements ImageGateway, StepTextGateway
         ?string $size = null,
         ?string $quality = null,
         ?int $timeout = null,
+        array $providerOptions = [],
     ): ImageResponse {
         return new ImageResponse(
             new Collection([new GeneratedImage(base64_encode($this->drawing($prompt)), 'image/png')]),
-            new Usage,
+            new ImageUsage,
             new Meta($provider->name(), $model),
         );
     }
@@ -214,7 +216,7 @@ class DemoGateway implements ImageGateway, StepTextGateway
             $text,
             $calls,
             $calls === [] ? FinishReason::Stop : FinishReason::ToolCalls,
-            new Usage,
+            new TextUsage,
             new Meta($provider->name(), $model, new Collection($citations)),
         );
     }

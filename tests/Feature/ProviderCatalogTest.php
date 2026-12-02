@@ -24,7 +24,7 @@ class ProviderCatalogTest extends TestCase
         $this->assertArrayHasKey('gemini', $text);
 
         // Embeddings, reranking and audio only: laravel/ai has no text provider for them.
-        foreach (['cohere', 'jina', 'voyageai', 'eleven'] as $provider) {
+        foreach (['jina', 'voyageai', 'eleven'] as $provider) {
             $this->assertArrayNotHasKey($provider, $text, $provider);
         }
     }
@@ -61,7 +61,7 @@ class ProviderCatalogTest extends TestCase
         Livewire::test(SettingsPage::class)
             ->fillForm([
                 'default_model' => null,
-                'providers' => [['provider' => 'cohere', 'key' => '', 'forget_key' => false, 'models' => []]],
+                'providers' => [['provider' => 'jina', 'key' => '', 'forget_key' => false, 'models' => []]],
                 'image_provider' => 'anthropic',
             ])
             ->call('save')

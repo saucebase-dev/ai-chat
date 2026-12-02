@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Ai\Ai;
+use Laravel\Ai\Enums\MessageStatus;
 use Laravel\Ai\Models\Conversation;
 use Livewire\Livewire;
 use Modules\AiChat\Ai\ChatAgent;
@@ -162,7 +163,7 @@ class AdminTest extends TestCase
             'agent' => ChatAgent::class,
             'role' => 'user',
             'content' => 'Draft our launch email',
-            'attachments' => '[]', 'tool_calls' => '[]', 'tool_results' => '[]', 'usage' => '[]', 'meta' => '[]',
+            'attachments' => [], 'steps' => [], 'usage' => [], 'meta' => [], 'status' => MessageStatus::Completed,
         ]);
 
         $this->actingAs($this->manager());

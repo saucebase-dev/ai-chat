@@ -10,7 +10,7 @@ use Throwable;
  *
  * Asked of laravel/ai rather than listed here: a provider it can't build a
  * text (or image) client for can't answer the chat (or draw), whatever its
- * config says. Cohere, Jina and Voyage AI are embeddings and reranking;
+ * config says. Jina and Voyage AI are embeddings and reranking;
  * ElevenLabs is audio.
  */
 class Providers
