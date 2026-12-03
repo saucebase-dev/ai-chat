@@ -14,7 +14,7 @@ const meta = preview.meta({
     parameters: {
         inertia: { chat: { sessions: { data: sessions, has_more: false }, sessions_in: 'page' } },
     },
-    decorators: [() => ({ template: '<div class="flex h-[36rem]"><story /><div class="flex-1" /></div>' })],
+    decorators: [() => ({ template: '<div class="flex h-[36rem]"><story /><div class="bg-background flex-1" data-testid="page" /></div>' })],
     beforeEach: () => localStorage.removeItem('ai-chat:panel-width'),
 });
 export default meta;
@@ -24,6 +24,9 @@ export const Default = meta.story({
     play: async ({ canvas }) => {
         await expect(canvas.getByRole('link', { name: 'New chat' })).toBeVisible();
         await expect(canvas.getByRole('separator')).toHaveAttribute('aria-valuenow', '256');
+        // The page's colour, so it reads apart from the app sidebar beside it.
+        const list = canvas.getByTestId('chat-panel').querySelector('[data-slot="sidebar"]')!;
+        await expect(getComputedStyle(list).backgroundColor).toBe(getComputedStyle(canvas.getByTestId('page')).backgroundColor);
     },
 });
 

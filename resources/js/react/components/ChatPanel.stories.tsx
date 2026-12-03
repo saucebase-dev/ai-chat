@@ -23,7 +23,7 @@ const meta = preview.meta({
         (Story) => (
             <div className="flex h-[36rem]">
                 <Story />
-                <div className="flex-1" />
+                <div className="bg-background flex-1" data-testid="page" />
             </div>
         ),
     ],
@@ -40,6 +40,13 @@ export const Default = meta.story({
         await expect(canvas.getByRole('separator')).toHaveAttribute(
             'aria-valuenow',
             '256',
+        );
+        // The page's colour, so it reads apart from the app sidebar beside it.
+        const list = canvas
+            .getByTestId('chat-panel')
+            .querySelector('[data-slot="sidebar"]')!;
+        await expect(getComputedStyle(list).backgroundColor).toBe(
+            getComputedStyle(canvas.getByTestId('page')).backgroundColor,
         );
     },
 });

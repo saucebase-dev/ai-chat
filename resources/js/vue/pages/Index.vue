@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
                         <SheetContent side="left" class="w-72 gap-0 p-0">
                             <SheetTitle class="sr-only">{{ $t('Chats') }}</SheetTitle>
                             <SidebarProvider class="min-h-0 flex-1">
-                                <Sidebar collapsible="none" class="w-full">
+                                <Sidebar collapsible="none" class="bg-background w-full">
                                     <SidebarContent>
                                         <ChatSessions />
                                     </SidebarContent>
