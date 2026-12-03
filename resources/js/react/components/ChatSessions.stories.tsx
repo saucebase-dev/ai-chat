@@ -9,8 +9,8 @@ import { sessions } from '../../lib/sessions.fixture';
 import { ChatSessions } from './ChatSessions';
 
 /**
- * New chat, search and the user's chats in date groups, pinned ones first. Each chat's "…"
- * menu pins, renames or deletes it. It lives in a sidebar: the chat's own panel, or the app's.
+ * New chat, search and the user's chats in date groups, pinned ones first. A chat's
+ * row shows Pin and a "…" menu (rename, delete) on hover or focus. It lives in a sidebar: the chat's own panel, or the app's.
  * Search asks the server, so these stories leave it empty.
  */
 const meta = preview.meta({
@@ -56,7 +56,37 @@ export const Listed = meta.story({
     },
 });
 
-/** A chat's menu: Pin, Rename, Delete. */
+/** A row's buttons: Pin, then More, each as tall as the row. They show on hover or focus. */
+export const RowActions = meta.story({
+    play: async ({ canvas }) => {
+        const pin = canvas.getAllByRole('button', { name: 'Pin' })[0];
+        const more = canvas.getAllByRole('button', { name: 'More' })[1];
+        await expect(
+            canvas.getByRole('button', { name: 'Unpin' }),
+        ).toBeInTheDocument();
+        await expect(getComputedStyle(pin).opacity).toBe('0');
+
+        const row = canvas.getByRole('link', { name: 'Plan a trip to Lisbon' });
+        row.focus();
+        await expect(getComputedStyle(pin).opacity).toBe('1');
+        await expect(getComputedStyle(more).opacity).toBe('1');
+
+        const left = pin.getBoundingClientRect();
+        const right = more.getBoundingClientRect();
+        const { height } = row.getBoundingClientRect();
+        await expect(height).toBeGreaterThanOrEqual(32);
+        await expect([
+            left.width,
+            left.height,
+            right.width,
+            right.height,
+        ]).toEqual([height, height, height, height]);
+        await expect(left.right).toBeLessThanOrEqual(right.left);
+        await expect(left.top).toBe(right.top);
+    },
+});
+
+/** A chat's menu: Rename, Delete. */
 export const ChatMenu = meta.story({
     play: async ({ canvas, userEvent }) => {
         await userEvent.click(
@@ -64,7 +94,6 @@ export const ChatMenu = meta.story({
         );
         // The menu renders outside the story, in a portal.
         const menu = await screen.findByRole('menu');
-        await expect(menu).toHaveTextContent('Pin');
         await expect(menu).toHaveTextContent('Rename');
         await expect(menu).toHaveTextContent('Delete');
     },

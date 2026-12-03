@@ -1,5 +1,5 @@
 import { expect, test } from '@e2e/fixtures';
-import { ask, chatMenu, helper, panel } from '../helpers';
+import { ask, chatMenu, helper, panel, togglePin } from '../helpers';
 
 // The chat list: new chats join it, and each can be renamed, pinned, deleted or found.
 test.describe('Chat list', () => {
@@ -89,16 +89,14 @@ test.describe('Chat list', () => {
         await page.goto('/chat');
         const sessions = panel(page).getByTestId('chat-sessions');
 
-        await chatMenu(page, oldest);
-        await page.getByTestId('chat-pin').click();
+        await togglePin(page, oldest);
 
         await expect(sessions.getByText('Pinned')).toBeVisible();
         await expect(
             sessions.locator('[data-testid^="chat-session-"]').first(),
         ).toHaveText('Chat 3');
 
-        await chatMenu(page, oldest);
-        await page.getByTestId('chat-pin').click();
+        await togglePin(page, oldest);
         await expect(sessions.getByText('Pinned')).toHaveCount(0);
         await expect(
             sessions.locator('[data-testid^="chat-session-"]').first(),

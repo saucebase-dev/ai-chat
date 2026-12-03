@@ -35,6 +35,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useT } from '@saucebase/react/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -51,6 +52,14 @@ import {
     type Session,
     type SessionList,
 } from '../../lib/sessions';
+
+// A row's buttons, as tall as the row: the 20px default is under the 24px minimum target (WCAG 2.5.8).
+// No larger touch area around them (after:), as side by side they would overlap.
+const rowAction =
+    'top-0 right-0 w-8 after:hidden peer-data-[size=default]/menu-button:top-0';
+// Room for both buttons, only while they show.
+const rowTitle =
+    'pr-17! md:pr-2! md:group-focus-within/menu-item:pr-17! md:group-hover/menu-item:pr-17! md:group-has-[[aria-expanded=true]]/menu-item:pr-17!';
 
 const update = { only: ['chat'], preserveScroll: true, preserveState: true };
 
@@ -316,6 +325,7 @@ export function ChatSessions() {
                                                                 session.id ===
                                                                 currentId
                                                             }
+                                                            className={rowTitle}
                                                         >
                                                             <Link
                                                                 href={route(
@@ -331,6 +341,47 @@ export function ChatSessions() {
                                                                 </span>
                                                             </Link>
                                                         </SidebarMenuButton>
+                                                        <SidebarMenuAction
+                                                            showOnHover
+                                                            className={cn(
+                                                                rowAction,
+                                                                'right-8',
+                                                            )}
+                                                            aria-label={
+                                                                session.pinned_at
+                                                                    ? t('Unpin')
+                                                                    : t('Pin')
+                                                            }
+                                                            data-testid={`chat-pin-${session.id}`}
+                                                            onClick={() =>
+                                                                togglePin(
+                                                                    session,
+                                                                )
+                                                            }
+                                                        >
+                                                            <Tooltip>
+                                                                <TooltipTrigger
+                                                                    asChild
+                                                                >
+                                                                    <span className="flex size-full items-center justify-center">
+                                                                        {session.pinned_at ? (
+                                                                            <IconUnpin className="size-4" />
+                                                                        ) : (
+                                                                            <IconPin className="size-4" />
+                                                                        )}
+                                                                    </span>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent side="top">
+                                                                    {session.pinned_at
+                                                                        ? t(
+                                                                              'Unpin',
+                                                                          )
+                                                                        : t(
+                                                                              'Pin',
+                                                                          )}
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        </SidebarMenuAction>
                                                         <DropdownMenu>
                                                             {/* The tooltip's trigger fills the button rather than wrapping
                                                                 it, as in the Vue version: a menu trigger wrapped in a
@@ -340,6 +391,9 @@ export function ChatSessions() {
                                                             >
                                                                 <SidebarMenuAction
                                                                     showOnHover
+                                                                    className={
+                                                                        rowAction
+                                                                    }
                                                                     aria-label={t(
                                                                         'More',
                                                                     )}
@@ -350,7 +404,7 @@ export function ChatSessions() {
                                                                             asChild
                                                                         >
                                                                             <span className="flex size-full items-center justify-center">
-                                                                                <IconMore />
+                                                                                <IconMore className="size-5" />
                                                                             </span>
                                                                         </TooltipTrigger>
                                                                         <TooltipContent side="right">
@@ -368,27 +422,6 @@ export function ChatSessions() {
                                                                     focusRename
                                                                 }
                                                             >
-                                                                <DropdownMenuItem
-                                                                    data-testid="chat-pin"
-                                                                    onSelect={() =>
-                                                                        togglePin(
-                                                                            session,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    {session.pinned_at ? (
-                                                                        <IconUnpin />
-                                                                    ) : (
-                                                                        <IconPin />
-                                                                    )}
-                                                                    {session.pinned_at
-                                                                        ? t(
-                                                                              'Unpin',
-                                                                          )
-                                                                        : t(
-                                                                              'Pin',
-                                                                          )}
-                                                                </DropdownMenuItem>
                                                                 <DropdownMenuItem
                                                                     data-testid="chat-rename"
                                                                     onSelect={() => {
