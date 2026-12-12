@@ -569,7 +569,7 @@ export default function Index(props: Props) {
                                         <SidebarProvider className="min-h-0 flex-1">
                                             <Sidebar
                                                 collapsible="none"
-                                                className="w-full"
+                                                className="bg-background w-full"
                                             >
                                                 <SidebarContent>
                                                     <ChatSessions />

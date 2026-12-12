@@ -11,6 +11,7 @@ use Laravel\Ai\Tools\Request;
 use Modules\AiChat\Ai\ChatAgent;
 use Modules\AiChat\Ai\Tools\AboutMyAccount;
 use Modules\AiChat\Ai\Tools\GenerateImage;
+use Modules\Billing\Services\BillingOwners;
 use Tests\TestCase;
 
 class ToolsTest extends TestCase
@@ -62,6 +63,9 @@ class ToolsTest extends TestCase
         if (! method_exists($user, 'planName')) {
             $this->markTestSkipped('Billing is not installed.');
         }
+
+        // The user pays, whatever the app registered (tenancy's workspace billing).
+        $this->app->forgetInstance(BillingOwners::class);
 
         $account = json_decode((string) (new AboutMyAccount($user))->handle(new Request), true);
 

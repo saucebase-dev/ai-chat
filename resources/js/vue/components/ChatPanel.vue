@@ -28,7 +28,7 @@ const resizing = ref(false);
         :style="width ? { '--sidebar-width': `${width}px` } : undefined"
         data-testid="chat-panel"
     >
-        <Sidebar collapsible="none" class="h-full border-r">
+        <Sidebar collapsible="none" class="bg-background h-full border-r">
             <SidebarContent>
                 <ChatSessions />
             </SidebarContent>

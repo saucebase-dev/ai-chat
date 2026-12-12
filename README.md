@@ -9,6 +9,9 @@
 
 </div>
 
+> [!TIP]
+> **Full documentation:** [docs.saucebase.dev/modules/ai-chat](https://docs.saucebase.dev/modules/ai-chat/)
+
 Laravel AI chat for Saucebase: streaming replies, conversation history, web search, image generation and plan limits, built on [laravel/ai](https://github.com/laravel/ai), on Vue or React. It opens at `/chat`.
 
 A module for [Saucebase](https://github.com/saucebase-dev/saucebase), the AI-ready Laravel SaaS kit. Modules are Composer packages you add to a Saucebase app; once installed, the code is yours to change.
@@ -44,16 +47,7 @@ php artisan saucebase:module-install ai-chat
 npm install && npm run build
 ```
 
-It needs [Auth](https://github.com/saucebase-dev/auth) for sign-in. Conversation titles are written by a queued job, so run a queue worker.
-
-## Upgrade from 0.x
-
-Version 1 needs laravel/ai 1.4 or newer, which stores chats in a new format. The module's migration creates the new tables on a fresh install only, so an app that already has chats must convert them:
-
-- **Keep the chats:** back up the database, copy the backfill migration from [laravel/ai's upgrade guide](https://github.com/laravel/ai/blob/1.x/UPGRADE.md#conversation-messages-now-store-steps) into `database/migrations`, and run `php artisan migrate`.
-- **Start over:** rebuild the database with `php artisan migrate:fresh`. This deletes all of the app's data, not only the chats.
-
-Until then, chats don't save or reopen.
+It needs [Auth](https://github.com/saucebase-dev/auth) for sign-in. Conversation titles are written by a queued job, so run a queue worker. Generated images are stored on the `public` disk, so run `php artisan storage:link` if your app has not yet.
 
 ## Configuration
 
@@ -66,7 +60,7 @@ In the admin panel, under **Settings → AI chat** (people with the `manage ai c
 
 The conversation viewer is under **Chats**.
 
-Where the chat list lives is `sessions` in `config/ai-chat.php` (publish the config, or set it from your own service provider):
+Where the chat list lives is `sessions` in `modules/ai-chat/config/config.php` (the `ai-chat.sessions` key; edit the file, or set it from your own service provider):
 
 | Value | Layout |
 |---|---|
@@ -80,7 +74,9 @@ With Billing installed, a plan can set two limits per month, as capabilities on 
 - `ai_chat_messages`: messages a user can send
 - `ai_chat_images`: images the assistant can generate for them
 
-A limit a user's plans don't set is unlimited. At the limit, sending is turned off until the next month, with a link to upgrade.
+The limits are read from the plan of whoever pays for the user: the user, or their workspace in an app that bills workspaces (Billing's `BillingOwners`). Each user counts their own usage, so every member of a workspace gets the plan's full allowance. A user nobody pays for, such as one outside any workspace in a workspace-billed app, can't send.
+
+A limit the payer's plans don't set is unlimited. At the limit, sending is turned off until the next month, with a link to upgrade.
 
 ## Test mode
 

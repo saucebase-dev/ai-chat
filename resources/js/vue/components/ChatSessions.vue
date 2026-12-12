@@ -131,6 +131,13 @@ function showMore(): void {
     );
 }
 
+// A row's buttons, as tall as the row: the 20px default is under the 24px minimum target (WCAG 2.5.8).
+// No larger touch area around them (after:), as side by side they would overlap.
+const rowAction = 'top-0 right-0 w-8 after:hidden peer-data-[size=default]/menu-button:top-0';
+// Room for both buttons, only while they show.
+const rowTitle =
+    'pr-17! md:pr-2! md:group-focus-within/menu-item:pr-17! md:group-hover/menu-item:pr-17! md:group-has-[[aria-expanded=true]]/menu-item:pr-17!';
+
 const deleting = ref<Session | null>(null);
 
 function confirmDelete(): void {
@@ -204,11 +211,27 @@ function confirmDelete(): void {
                                 @blur="renaming === session.id && saveRename(session)"
                             />
                             <template v-else>
-                                <SidebarMenuButton as-child :is-active="session.id === currentId">
+                                <SidebarMenuButton as-child :is-active="session.id === currentId" :class="rowTitle">
                                     <Link :href="route('ai-chat.show', session.id)" :data-testid="`chat-session-${session.id}`">
                                         <span class="truncate">{{ session.title }}</span>
                                     </Link>
                                 </SidebarMenuButton>
+                                <SidebarMenuAction
+                                    show-on-hover
+                                    :class="[rowAction, 'right-8']"
+                                    :aria-label="session.pinned_at ? $t('Unpin') : $t('Pin')"
+                                    :data-testid="`chat-pin-${session.id}`"
+                                    @click="togglePin(session)"
+                                >
+                                    <Tooltip>
+                                        <TooltipTrigger as-child>
+                                            <span class="flex size-full items-center justify-center">
+                                                <component :is="session.pinned_at ? IconUnpin : IconPin" class="size-4" />
+                                            </span>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top">{{ session.pinned_at ? $t('Unpin') : $t('Pin') }}</TooltipContent>
+                                    </Tooltip>
+                                </SidebarMenuAction>
                                 <DropdownMenu>
                                     <!-- The tooltip's trigger fills the button rather than wrapping it: reka's poppers
                                          find their root by inject, so a menu trigger inside a tooltip anchors the
@@ -216,22 +239,19 @@ function confirmDelete(): void {
                                     <DropdownMenuTrigger as-child>
                                         <SidebarMenuAction
                                             show-on-hover
+                                            :class="rowAction"
                                             :aria-label="$t('More')"
                                             :data-testid="`chat-options-${session.id}`"
                                         >
                                             <Tooltip>
                                                 <TooltipTrigger as-child>
-                                                    <span class="flex size-full items-center justify-center"><IconMore /></span>
+                                                    <span class="flex size-full items-center justify-center"><IconMore class="size-5" /></span>
                                                 </TooltipTrigger>
                                                 <TooltipContent side="right">{{ $t('More') }}</TooltipContent>
                                             </Tooltip>
                                         </SidebarMenuAction>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent side="right" align="start">
-                                        <DropdownMenuItem data-testid="chat-pin" @select="togglePin(session)">
-                                            <component :is="session.pinned_at ? IconUnpin : IconPin" />
-                                            {{ session.pinned_at ? $t('Unpin') : $t('Pin') }}
-                                        </DropdownMenuItem>
                                         <DropdownMenuItem data-testid="chat-rename" @select="startRename(session)">
                                             <IconRename />
                                             {{ $t('Rename') }}

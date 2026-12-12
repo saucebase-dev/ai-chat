@@ -42,7 +42,10 @@ export function ChatPanel({ className }: { className?: string }) {
             }
             data-testid="chat-panel"
         >
-            <Sidebar collapsible="none" className="h-full border-r">
+            <Sidebar
+                collapsible="none"
+                className="bg-background h-full border-r"
+            >
                 <SidebarContent>
                     <ChatSessions />
                 </SidebarContent>

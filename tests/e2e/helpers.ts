@@ -26,6 +26,17 @@ export async function ask(page: Page, text: string): Promise<void> {
 /** The chat page's own list panel (`ai-chat.sessions` = page). */
 export const panel = (page: Page) => page.getByTestId('chat-panel');
 
+/** Pins or unpins a listed chat, with the button its row shows on hover. */
+export async function togglePin(page: Page, id: string): Promise<void> {
+    const pin = panel(page).getByTestId(`chat-pin-${id}`);
+
+    await page.mouse.move(0, 0);
+    await expect(pin).toHaveCSS('opacity', '0');
+    await panel(page).getByTestId(`chat-session-${id}`).hover();
+    await expect(pin).toHaveCSS('opacity', '1');
+    await pin.click();
+}
+
 /** Opens a listed chat's "…" menu. */
 export async function chatMenu(page: Page, id: string): Promise<void> {
     await panel(page).getByTestId(`chat-session-${id}`).hover();
