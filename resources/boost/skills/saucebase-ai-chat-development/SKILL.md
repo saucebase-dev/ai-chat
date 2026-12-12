@@ -71,7 +71,15 @@ Beta: off until an admin turns it on (`AiChatSettings::$webmcp_enabled`, the pag
 
 ## Limits
 
-`ai_chat_messages` and `ai_chat_images` are billing limits. The chat page's `usage` prop (`used`, `limit`, `upgrade_url` when billing has `billing.plans`; null without a limit) feeds `ChatUsageBar` in the box's `top` slot: nothing below 80% (`lib/usage.ts`), a muted "You've used 40 of 50" bar from there (✕ hides it until next month, `localStorage` `ai-chat:usage-dismissed`), an orange one at the limit, which stays, and Send is disabled. The page counts a message as it is sent (optimistic); each reload of `usage` (with the chat list after a reply, or on an error) replaces it with the server's count. A key none of the user's plans declares is unlimited (billing would read it as 0). Messages are counted from stored user messages since the 1st; images from files in `ai-chat/images/{user}/{Y-m}` on the public disk.
+`ai_chat_messages` and `ai_chat_images` are billing limits. The chat page's `usage` prop (`used`, `limit`, `upgrade_url` when billing has `billing.plans`; null without a limit) feeds `ChatUsageBar` in the box's `top` slot: nothing below 80% (`lib/usage.ts`), a muted "You've used 40 of 50" bar from there (✕ hides it until next month, `localStorage` `ai-chat:usage-dismissed`), an orange one at the limit, which stays, and Send is disabled. The page counts a message as it is sent (optimistic); each reload of `usage` (with the chat list after a reply, or on an error) replaces it with the server's count. A key none of the owner's plans declares is unlimited (billing would read it as 0). Messages are counted from stored user messages since the 1st; images from files in `ai-chat/images/{user}/{Y-m}` on the public disk.
+
+**Whose plan, whose count.** The limit is read from whoever pays for the user: `Usage::owner()`, billing's `BillingOwners::for($user)`. That is the user by default, and the current workspace with tenancy's `bill-tenants` patch, where a member's own plans count for nothing. `AboutMyAccount` reports that same owner's plan. What is used is counted per user, never pooled: a workspace plan of 50 messages gives each member 50 (chats belong to a user, not to a workspace, so there is nothing to count a workspace by). Three cases, in `Usage::limit()`:
+
+- no billing module: unlimited;
+- billing, and nobody pays for the user (the resolver returns null, e.g. no current workspace): 0, the chat and images are refused;
+- an owner: its plans' limit, or unlimited when none declares the key.
+
+Never read `$user->planLimit()` or `$user->entitlements()` here: go through `Usage`. Tests register their own resolver (`UsageLimitsTest::workspaceOf()`, on billing's `TestWorkspace`) and otherwise forget the app's (`forgetInstance(BillingOwners::class)`), so they pass in a workspace-billed app too.
 
 ## Gotchas
 

@@ -6,7 +6,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
-use Modules\Billing\Contracts\BillingOwner;
+use Modules\AiChat\Usage;
 use Stringable;
 
 /**
@@ -42,12 +42,12 @@ class AboutMyAccount implements Tool
             'member_since' => $user->getAttribute('created_at')?->toDateString(),
         ];
 
-        // Billing module.
-        if ($user instanceof BillingOwner) {
+        // Billing module: the plan of whoever pays for the user, which can be their workspace.
+        if (($owner = Usage::owner($user)) !== null) {
             $account['plan'] = [
-                'name' => $user->planName() ?? 'none',
-                'paid' => $user->hasPaidPlan(),
-                'limits' => $user->entitlements()->toArray(),
+                'name' => $owner->planName() ?? 'none',
+                'paid' => $owner->hasPaidPlan(),
+                'limits' => $owner->entitlements()->toArray(),
             ];
         }
 

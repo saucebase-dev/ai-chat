@@ -74,7 +74,9 @@ With Billing installed, a plan can set two limits per month, as capabilities on 
 - `ai_chat_messages`: messages a user can send
 - `ai_chat_images`: images the assistant can generate for them
 
-A limit a user's plans don't set is unlimited. At the limit, sending is turned off until the next month, with a link to upgrade.
+The limits are read from the plan of whoever pays for the user: the user, or their workspace in an app that bills workspaces (Billing's `BillingOwners`). Each user counts their own usage, so every member of a workspace gets the plan's full allowance. A user nobody pays for, such as one outside any workspace in a workspace-billed app, can't send.
+
+A limit the payer's plans don't set is unlimited. At the limit, sending is turned off until the next month, with a link to upgrade.
 
 ## Test mode
 
