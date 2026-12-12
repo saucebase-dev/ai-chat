@@ -93,7 +93,10 @@ class ShowcaseAiChatDatabaseSeeder extends Seeder
             (clone $conversations)->updateOrInsert(['id' => $id], [...$owner, 'title' => $title, 'created_at' => $at, 'updated_at' => $at]);
 
             foreach ($turns as $turn => $content) {
-                (clone $messages)->updateOrInsert(['id' => Uuid::uuid5(Uuid::NAMESPACE_URL, "$id/$turn")->toString()], [
+                // The chat orders a transcript by id (Laravel AI's are time-ordered), so the turn leads.
+                $messageId = sprintf('%08x', $turn).substr(Uuid::uuid5(Uuid::NAMESPACE_URL, "$id/$turn")->toString(), 8);
+
+                (clone $messages)->updateOrInsert(['id' => $messageId], [
                     ...$owner,
                     'conversation_id' => $id,
                     'agent' => ChatAgent::class,

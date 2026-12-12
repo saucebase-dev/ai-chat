@@ -39,6 +39,22 @@ class ShowcaseSeederTest extends TestCase
         $this->actingAs($chef)->get('/chat')->assertOk();
     }
 
+    /** The chat pages a transcript by message id, so the ids must run in the order the turns were said. */
+    public function test_message_ids_run_in_the_order_the_turns_were_said(): void
+    {
+        $this->seed(ShowcaseAiChatDatabaseSeeder::class);
+
+        foreach (DB::table('agent_conversations')->pluck('title', 'id') as $id => $title) {
+            $messages = DB::table('agent_conversation_messages')->where('conversation_id', $id);
+
+            $this->assertSame(
+                (clone $messages)->orderBy('created_at')->pluck('id')->all(),
+                (clone $messages)->orderBy('id')->pluck('id')->all(),
+                $title,
+            );
+        }
+    }
+
     public function test_seeding_twice_leaves_the_same_conversations(): void
     {
         $this->seed(ShowcaseAiChatDatabaseSeeder::class);
