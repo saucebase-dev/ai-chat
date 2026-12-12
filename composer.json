@@ -23,7 +23,7 @@
     "web-search",
     "webmcp"
   ],
-  "homepage": "https://saucebase-dev.github.io/docs/",
+  "homepage": "https://docs.saucebase.dev/modules/ai-chat/",
   "type": "saucebase-module",
   "license": "MIT",
   "version": "v1.0.0",
