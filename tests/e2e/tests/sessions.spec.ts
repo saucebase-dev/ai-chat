@@ -15,6 +15,8 @@ test.describe('Chat list', () => {
     }) => {
         await page.goto('/chat');
         await ask(page, 'Plan a trip');
+        // The address can follow the reply.
+        await expect(page).toHaveURL(/\/chat\/[^/]+$/);
 
         const id = page.url().split('/').pop()!;
         const item = panel(page).getByTestId(`chat-session-${id}`);
