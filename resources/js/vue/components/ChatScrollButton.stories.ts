@@ -12,12 +12,13 @@ const meta = preview.meta({
     component: ChatScrollButton,
     args: { questions: 1 },
     decorators: [
+        // Inline, not a class: Tailwind doesn't scan .ts files, and without a height nothing scrolls.
         () => ({
             components: { MessageScroller, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport },
             template: `
-                <div class="h-80">
+                <div style="height: 20rem">
                     <MessageScrollerProvider default-scroll-position="start">
-                        <MessageScroller class="h-80 border">
+                        <MessageScroller class="border">
                             <MessageScrollerViewport>
                                 <MessageScrollerContent class="p-4">
                                     <MessageScrollerItem v-for="n in 30" :key="n" :message-id="String(n)">Message {{ n }}</MessageScrollerItem>
